@@ -35,9 +35,29 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS messages_conversation ON messages (conversation_id, id DESC);
 
+-- One row per AI call. Deleting a chat clears the links, which leaves an anonymous record.
+CREATE TABLE IF NOT EXISTS llm_calls (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    conversation_id UUID REFERENCES conversations (id) ON DELETE SET NULL,
+    message_id BIGINT REFERENCES messages (id) ON DELETE SET NULL,
+    stage TEXT NOT NULL,
+    model TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    cached_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cost_usd NUMERIC(12, 8) NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS llm_calls_conversation ON llm_calls (conversation_id);
+CREATE INDEX IF NOT EXISTS llm_calls_message ON llm_calls (message_id);
+CREATE INDEX IF NOT EXISTS llm_calls_created ON llm_calls (created_at);
+
 -- Supabase can expose tables through its own web API. With no policies, this blocks that.
 -- The backend owns the tables, so it is not affected.
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE llm_calls ENABLE ROW LEVEL SECURITY;

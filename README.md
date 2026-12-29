@@ -4,7 +4,7 @@ A WhatsApp-style AI agent for [Alumnx AI Labs](https://alumnx.com). It answers q
 
 Built as a solo entry for the Alumnx AI FDE Talent Hunt.
 
-> **Status: in progress.** Sign-in and saved, streamed messages work locally. Replies are a placeholder until Gemini is connected. The rest of this README describes the plan. The live link and measured results will be added once they exist.
+> **Status: in progress.** Sign-in, chat history and streamed answers from the Knowledge Base work locally. The rest of this README describes the plan. The live link and measured results will be added once they exist.
 
 ## What it will do
 
@@ -28,13 +28,13 @@ A planner (one small Gemini call) picks which tools a message needs, and the bac
 
 ## Run it locally
 
-You need Docker, [uv](https://docs.astral.sh/uv/) and Node.js 22.
+You need Docker, [uv](https://docs.astral.sh/uv/), Node.js 22 and a [Gemini API key](https://aistudio.google.com/api-keys).
 
 1. Start Postgres:
    ```bash
    docker run -d --name alumnx-fde-db -e POSTGRES_PASSWORD=local -e POSTGRES_DB=alumnx -p 127.0.0.1:5544:5432 postgres:17-alpine
    ```
-2. Create your settings file:
+2. Create your settings file, then add your key after `GEMINI_API_KEY=`:
    ```bash
    cp .env.example .env
    ```
@@ -50,7 +50,7 @@ You need Docker, [uv](https://docs.astral.sh/uv/) and Node.js 22.
    npm run dev
    ```
 
-To run the backend tests, create the test database once, then run them:
+The backend tests use a fake Gemini, so they are free to run. Create the test database once, then run them:
 
 ```bash
 docker exec alumnx-fde-db createdb -U postgres alumnx_test

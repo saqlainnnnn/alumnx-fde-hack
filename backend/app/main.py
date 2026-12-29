@@ -9,6 +9,9 @@ from app.auth import Pool
 from app.database import create_tables, open_pool
 
 logging.basicConfig(level=logging.INFO)
+# These log every web address they call, and the jobs link must never be logged.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("google_genai").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -17,6 +20,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.pool = await open_pool()
     await create_tables(app.state.pool)
     yield
+    await chats.finish_replies()
     await app.state.pool.close()
 
 

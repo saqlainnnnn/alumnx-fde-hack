@@ -96,7 +96,7 @@ The database has nine tables: `users`, `sessions`, `conversations`, `messages`, 
 ## Key decisions
 
 - **A planner, not a free-running agent.** Gemini chooses the tools and our code runs them. It handles mixed requests, and stays predictable, cheap and easy to test.
-- **Whole Knowledge Base in the prompt, no vector database.** It is about 7,000 to 8,000 tokens (*estimate*), so it fits easily and there are no retrieval misses. This would change if the document grew many times larger.
+- **Whole Knowledge Base in the prompt, no vector database.** It is 7,114 tokens (measured), so it fits easily and there are no retrieval misses. This would change if the document grew many times larger.
 - **Knowledge Base is cached.** It comes first in the prompt and stays identical, so cached input costs $0.03 per 1M tokens instead of $0.30. Storage costs $1 per 1M tokens per hour, so caching pays for itself from about 4 messages an hour (*estimate*).
 - **Gemini 3.5 Flash-Lite by default.** It costs $0.30 per 1M input tokens and $2.50 per 1M output tokens. The model is set per stage in config, so only stages that do badly in the evaluation move to a stronger one.
 - **The model never writes a job link.** It returns job IDs, scores and reasons. The backend rejects any ID the portal did not return, then adds the real title and link.

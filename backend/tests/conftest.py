@@ -4,14 +4,65 @@ import os
 TEST_DATABASE = "postgresql://postgres:local@127.0.0.1:5544/alumnx_test"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", TEST_DATABASE)
 os.environ["COOKIE_SECURE"] = "false"
+# Tests use a fake Gemini, so they are free and never need a real key.
+os.environ["GEMINI_API_KEY"] = "test-key"
+os.environ["KNOWLEDGE_CACHE_ENABLED"] = "false"
 
+import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
+from google.genai import types  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 
-from app import replies  # noqa: E402
+from app import gemini, knowledge  # noqa: E402
 from app.main import app  # noqa: E402
 
-replies.SECONDS_BETWEEN_WORDS = 0
+
+class FakeGemini:
+    """Stands in for the Gemini client and remembers what it was sent."""
+
+    def __init__(self):
+        self.models = self
+        self.caches = self
+        self.reply = ["The Standard plan ", "costs ₹20,060."]
+        self.error = None
+        self.cache_error = None
+        self.requests = []
+        self.cache_requests = 0
+        self.wait_for = None
+
+    async def generate_content_stream(self, model, contents, config):
+        self.requests.append({"model": model, "contents": contents, "config": config})
+        return self.chunks()
+
+    async def chunks(self):
+        if self.wait_for:
+            await self.wait_for.wait()
+        for text in self.reply:
+            content = types.Content(role="model", parts=[types.Part(text=text)])
+            yield types.GenerateContentResponse(candidates=[types.Candidate(content=content)])
+        usage = types.GenerateContentResponseUsageMetadata(
+            prompt_token_count=8000,
+            cached_content_token_count=7000,
+            candidates_token_count=150,
+            thoughts_token_count=50,
+        )
+        yield types.GenerateContentResponse(usage_metadata=usage)
+        if self.error:
+            raise self.error
+
+    async def create(self, model, config):
+        self.cache_requests += 1
+        if self.cache_error:
+            raise self.cache_error
+        return types.CachedContent(name="cachedContents/test")
+
+
+@pytest.fixture(autouse=True)
+def fake_gemini(monkeypatch):
+    fake = FakeGemini()
+    monkeypatch.setattr(gemini, "get_client", lambda: fake)
+    monkeypatch.setattr(knowledge, "get_client", lambda: fake)
+    return fake
 
 
 @pytest_asyncio.fixture

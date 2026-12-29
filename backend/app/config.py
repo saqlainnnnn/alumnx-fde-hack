@@ -1,3 +1,4 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +13,12 @@ class Settings(BaseSettings):
     session_days: int = 30
     max_message_characters: int = 4000
     page_size: int = 30
+
+    gemini_api_key: SecretStr
+    gemini_timeout_seconds: int = 30
+    # Needs a paid Gemini key. Creating a cache fails on a free one.
+    knowledge_cache_enabled: bool = False
+    recent_message_count: int = 10
 
 
 settings = Settings()

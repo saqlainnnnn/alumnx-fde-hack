@@ -1,7 +1,5 @@
 import pytest
 
-from app import chats
-
 
 async def start_chat(client) -> str:
     return (await client.post("/api/conversations")).json()["id"]
@@ -12,7 +10,7 @@ async def test_message_and_reply_are_saved(signed_in):
     url = f"/api/conversations/{await start_chat(client)}/messages"
     response = await client.post(url, json={"content": "Hello"})
     assert response.text.startswith("event: saved")
-    assert response.text.count("event: text") > 5
+    assert response.text.count("event: text") == 2
     assert "event: done" in response.text
 
     messages = (await client.get(url)).json()
@@ -21,12 +19,8 @@ async def test_message_and_reply_are_saved(signed_in):
     assert (await client.get("/api/conversations")).json()[0]["title"] == "Hello"
 
 
-async def test_user_message_survives_a_failed_reply(signed_in, monkeypatch):
-    async def broken_reply():
-        raise RuntimeError("AI is down")
-        yield
-
-    monkeypatch.setattr(chats, "stream_reply", broken_reply)
+async def test_user_message_survives_a_failed_reply(signed_in, fake_gemini):
+    fake_gemini.error = RuntimeError("AI is down")
     client = await signed_in("asha@example.com")
     url = f"/api/conversations/{await start_chat(client)}/messages"
     response = await client.post(url, json={"content": "Hello"})

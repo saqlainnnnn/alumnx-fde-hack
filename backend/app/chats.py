@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator
@@ -10,19 +11,24 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, StringConstraints
 
+from app.answers import stream_answer
 from app.auth import CurrentUser, Pool
 from app.config import settings
-from app.replies import stream_reply
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/conversations")
 
 TITLE_LENGTH = 60
+SHUTDOWN_WAIT_SECONDS = 20
+REPLY_FAILED = "I couldn't answer just now. Your message is saved. Please try again in a moment."
 STREAM_HEADERS = {
     # no-transform and X-Accel-Buffering ask proxies not to hold back the stream.
     "Cache-Control": "no-cache, no-transform",
     "X-Accel-Buffering": "no",
 }
+
+# Keeps running replies from being garbage collected.
+reply_tasks: set[asyncio.Task] = set()
 
 MessageText = Annotated[
     str,
@@ -146,20 +152,34 @@ def stream_event(name: str, data: dict) -> str:
     return f"event: {name}\ndata: {json.dumps(data)}\n\n"
 
 
-async def reply_events(
-    pool: asyncpg.Pool, conversation_id: UUID, user_message: Message
-) -> AsyncIterator[str]:
-    yield stream_event("saved", user_message.model_dump(mode="json"))
+async def write_reply(
+    pool: asyncpg.Pool, conversation_id: UUID, message_id: int, events: asyncio.Queue
+) -> None:
+    """Creates and saves the reply. Puts stream events on the queue, then None at the end."""
     try:
         parts = []
-        async for part in stream_reply():
-            parts.append(part)
-            yield stream_event("text", {"text": part})
+        async for text in stream_answer(pool, conversation_id, message_id):
+            parts.append(text)
+            events.put_nowait(stream_event("text", {"text": text}))
         reply = await save_message(pool, conversation_id, "assistant", "".join(parts).strip())
-        yield stream_event("done", reply.model_dump(mode="json"))
+        events.put_nowait(stream_event("done", reply.model_dump(mode="json")))
     except Exception:
-        logger.exception("Reply failed for conversation %s", conversation_id)
-        yield stream_event("error", {"message": "Something went wrong. Your message is saved."})
+        logger.exception("Reply failed for message %s", message_id)
+        events.put_nowait(stream_event("error", {"message": REPLY_FAILED}))
+    finally:
+        events.put_nowait(None)
+
+
+async def reply_events(user_message: Message, events: asyncio.Queue) -> AsyncIterator[str]:
+    yield stream_event("saved", user_message.model_dump(mode="json"))
+    while (event := await events.get()) is not None:
+        yield event
+
+
+async def finish_replies() -> None:
+    """Lets replies in progress finish when the server is shutting down."""
+    if reply_tasks:
+        await asyncio.wait(reply_tasks, timeout=SHUTDOWN_WAIT_SECONDS)
 
 
 @router.post("/{conversation_id}/messages")
@@ -168,5 +188,13 @@ async def send_message(
 ) -> StreamingResponse:
     await require_conversation(pool, conversation_id, user.id)
     user_message = await save_message(pool, conversation_id, "user", new_message.content)
-    events = reply_events(pool, conversation_id, user_message)
-    return StreamingResponse(events, media_type="text/event-stream", headers=STREAM_HEADERS)
+    events = asyncio.Queue()
+    # A separate task, so the reply is still saved if the user closes the page.
+    task = asyncio.create_task(write_reply(pool, conversation_id, user_message.id, events))
+    reply_tasks.add(task)
+    task.add_done_callback(reply_tasks.discard)
+    return StreamingResponse(
+        reply_events(user_message, events),
+        media_type="text/event-stream",
+        headers=STREAM_HEADERS,
+    )
