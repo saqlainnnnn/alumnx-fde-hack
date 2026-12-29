@@ -88,6 +88,7 @@ The reasons and trade-offs are in the [architecture document](docs/architecture.
 
 ## Documents
 
+- [Build plan and status](docs/plan.md)
 - [Architecture](docs/architecture.md)
 - [Functional requirements](docs/requirements.md)
 - [Non-functional requirements](docs/non-functional-requirements.md)
