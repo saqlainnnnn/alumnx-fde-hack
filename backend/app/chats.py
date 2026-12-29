@@ -16,6 +16,7 @@ from app.config import settings
 from app.planner import Plan, Tool, make_plan
 from app.summaries import queue_summary
 from app.tools import run_tool
+from app.usage import StageUsage, usage_by_message, usage_of_chat
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/conversations")
@@ -51,6 +52,8 @@ class Message(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     created_at: datetime
+    # Only on user messages: what it cost to reply to them.
+    usage: list[StageUsage] = []
 
 
 class NewMessage(BaseModel):
@@ -147,11 +150,29 @@ async def list_messages(
         before,
         settings.page_size,
     )
-    return [Message(**row) for row in reversed(rows)]
+    usage = await usage_by_message(pool, [row["id"] for row in rows])
+    return [Message(**row, usage=usage.get(row["id"], [])) for row in reversed(rows)]
+
+
+@router.get("/{conversation_id}/usage")
+async def get_usage(conversation_id: UUID, user: CurrentUser, pool: Pool) -> list[StageUsage]:
+    await require_conversation(pool, conversation_id, user.id)
+    return await usage_of_chat(pool, conversation_id)
 
 
 def stream_event(name: str, data: dict) -> str:
     return f"event: {name}\ndata: {json.dumps(data)}\n\n"
+
+
+async def done_event(pool: asyncpg.Pool, conversation_id: UUID, message_id: int) -> str:
+    message_usage = (await usage_by_message(pool, [message_id])).get(message_id, [])
+    chat_usage = await usage_of_chat(pool, conversation_id)
+    data = {
+        "message_id": message_id,
+        "message_usage": [stage.model_dump() for stage in message_usage],
+        "chat_usage": [stage.model_dump() for stage in chat_usage],
+    }
+    return stream_event("done", data)
 
 
 async def write_one_reply(
@@ -182,7 +203,7 @@ async def write_replies(
         plan = await make_plan(pool, user_id, conversation_id, message_id)
         for tool in plan.tools:
             await write_one_reply(tool, plan, pool, conversation_id, message_id, events)
-        events.put_nowait(stream_event("done", {}))
+        events.put_nowait(await done_event(pool, conversation_id, message_id))
         await queue_summary(pool, conversation_id)
     except Exception:
         logger.exception("Reply failed for message %s", message_id)

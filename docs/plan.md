@@ -13,8 +13,8 @@ Last updated: 29 December 2026.
 | 3 | Planner | 2 | Built |
 | 4 | Chat list and history | 2 | Built |
 | 5 | Background queue and long chats | 2 | Built |
-| 6 | Token and cost display | 3 | **Next** |
-| 7 | Limits and failures | 3 | To do |
+| 6 | Token and cost display | 3 | Built |
+| 7 | Limits and failures | 3 | **Next** |
 | | **Phase 3: Resume to jobs (31 Dec-1 Jan)** | | |
 | 8 | Job search without a resume | 3 | To do, needs `ALUMNX_MCP_URL` |
 | 9 | Resume to profile | 3, 5 | To do |

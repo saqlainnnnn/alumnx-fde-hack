@@ -6,9 +6,15 @@ import Avatar from "@/components/Avatar";
 import EmptyChat from "@/components/EmptyChat";
 import MessageForm from "@/components/MessageForm";
 import MessageList from "@/components/MessageList";
+import UsageDetails from "@/components/UsageDetails";
 import * as api from "@/lib/api";
 
-type LoadedChat = { id: string; messages: api.Message[]; hasOlder: boolean };
+type LoadedChat = {
+  id: string;
+  messages: api.Message[];
+  hasOlder: boolean;
+  usage: api.StageUsage[];
+};
 type ChatError = { chatId: string | null; text: string };
 type Reply = { chatId: string | null; text: string };
 
@@ -46,17 +52,27 @@ export default function ChatWindow(props: Props) {
     });
   }
 
+  function addUsage(chatId: string, finished: api.FinishedUsage) {
+    setChat((current) => {
+      if (current?.id !== chatId) return current;
+      const messages = current.messages.map((message) =>
+        message.id === finished.message_id ? { ...message, usage: finished.message_usage } : message,
+      );
+      return { ...current, messages, usage: finished.chat_usage };
+    });
+  }
+
   useEffect(() => {
     if (!conversationId) return;
     let isCurrent = true;
-    api
-      .listMessages(conversationId)
-      .then((messages) => {
+    Promise.all([api.listMessages(conversationId), api.getUsage(conversationId)])
+      .then(([messages, usage]) => {
         if (!isCurrent) return;
         setChat((current) => {
           const known = current?.id === conversationId ? current.messages : [];
           const hasOlder = messages.length === api.PAGE_SIZE;
-          return { id: conversationId, messages: mergeMessages(messages, known), hasOlder };
+          const merged = mergeMessages(messages, known);
+          return { id: conversationId, messages: merged, hasOlder, usage };
         });
       })
       .catch((caught) => {
@@ -91,7 +107,7 @@ export default function ChatWindow(props: Props) {
     try {
       if (!chatId) {
         chatId = (await api.createConversation()).id;
-        setChat({ id: chatId, messages: [], hasOlder: false });
+        setChat({ id: chatId, messages: [], hasOlder: false, usage: [] });
         setReply({ chatId, text: "" });
         onCreated(chatId);
       }
@@ -111,6 +127,7 @@ export default function ChatWindow(props: Props) {
           replyText = "";
           setReply({ chatId: savedChatId, text: "" });
         },
+        onDone: (finished) => addUsage(savedChatId, finished),
       });
     } catch (caught) {
       if (!isSaved) setDraft((current) => current || content);
@@ -124,15 +141,18 @@ export default function ChatWindow(props: Props) {
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-3 bg-header px-4 text-white">
+      <header className="relative flex h-16 shrink-0 items-center gap-3 bg-header px-4 text-white">
         <button onClick={onBack} aria-label="Back to chats" className="icon-button -ml-2 md:hidden">
           <ArrowLeft aria-hidden />
         </button>
         <Avatar />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="font-semibold">Alumnx Agent</h2>
           <p className="truncate text-sm text-white/90">{title ?? "New chat"}</p>
         </div>
+        {openChat && openChat.usage.length > 0 && (
+          <UsageDetails key={openChat.id} usage={openChat.usage} isChatTotal />
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col bg-wallpaper">

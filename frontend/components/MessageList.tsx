@@ -15,6 +15,13 @@ type Props = {
   onLoadOlder: () => void;
 };
 
+// The cost of a question is shown on the last reply to it.
+function usageForReply(messages: Message[], index: number) {
+  const isLastReply = messages[index + 1]?.role !== "assistant";
+  if (messages[index].role === "user" || !isLastReply) return undefined;
+  return messages.slice(0, index).findLast((message) => message.role === "user")?.usage;
+}
+
 export default function MessageList({ messages, replyText, error, hasOlder, onLoadOlder }: Props) {
   const area = useRef<HTMLElement>(null);
   const previous = useRef({ firstId: 0, lastId: 0, height: 0 });
@@ -56,7 +63,12 @@ export default function MessageList({ messages, replyText, error, hasOlder, onLo
               {isNewDay && (
                 <p className="self-center rounded-lg bg-white px-3 py-1 text-xs text-muted shadow-sm">{day}</p>
               )}
-              <MessageBubble role={message.role} content={message.content} time={message.created_at} />
+              <MessageBubble
+                role={message.role}
+                content={message.content}
+                time={message.created_at}
+                usage={usageForReply(messages, index)}
+              />
             </Fragment>
           );
         })}

@@ -8,6 +8,7 @@ from uuid import UUID
 
 import asyncpg
 from google.genai import types
+from pydantic import BaseModel
 
 MODELS = tomllib.loads((Path(__file__).parent / "models.toml").read_text())
 ONE_MILLION = Decimal(1_000_000)
@@ -77,3 +78,53 @@ async def save_usage(
         cost_in_usd(model, tokens),
         duration_ms,
     )
+
+
+class StageUsage(BaseModel):
+    """Tokens and estimated cost of one stage, such as planning or writing the answer."""
+
+    stage: str
+    input_tokens: int
+    cached_tokens: int
+    output_tokens: int
+    cost_usd: float
+
+
+STAGE_TOTALS = """
+    stage,
+    sum(input_tokens)::int AS input_tokens,
+    sum(cached_tokens)::int AS cached_tokens,
+    sum(output_tokens)::int AS output_tokens,
+    sum(cost_usd)::float AS cost_usd
+"""
+
+
+async def usage_by_message(
+    pool: asyncpg.Pool, message_ids: list[int]
+) -> dict[int, list[StageUsage]]:
+    rows = await pool.fetch(
+        f"""
+        SELECT message_id, {STAGE_TOTALS} FROM llm_calls
+        WHERE message_id = ANY($1::bigint[])
+        GROUP BY message_id, stage
+        ORDER BY message_id, min(id)
+        """,
+        message_ids,
+    )
+    usage = {}
+    for row in rows:
+        usage.setdefault(row["message_id"], []).append(StageUsage(**row))
+    return usage
+
+
+async def usage_of_chat(pool: asyncpg.Pool, conversation_id: UUID) -> list[StageUsage]:
+    rows = await pool.fetch(
+        f"""
+        SELECT {STAGE_TOTALS} FROM llm_calls
+        WHERE conversation_id = $1
+        GROUP BY stage
+        ORDER BY min(id)
+        """,
+        conversation_id,
+    )
+    return [StageUsage(**row) for row in rows]

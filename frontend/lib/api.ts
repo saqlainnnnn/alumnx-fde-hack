@@ -1,10 +1,26 @@
 export type Conversation = { id: string; title: string; updated_at: string };
 
+export type StageUsage = {
+  stage: string;
+  input_tokens: number;
+  cached_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+};
+
 export type Message = {
   id: number;
   role: "user" | "assistant";
   content: string;
   created_at: string;
+  // Only on user messages: what it cost to reply to them.
+  usage: StageUsage[];
+};
+
+export type FinishedUsage = {
+  message_id: number;
+  message_usage: StageUsage[];
+  chat_usage: StageUsage[];
 };
 
 // Matches page_size in the backend. A full page means there may be more.
@@ -15,6 +31,7 @@ type StreamHandlers = {
   onText: (text: string) => void;
   // Called once for each finished reply. One message can get two.
   onReply: (message: Message) => void;
+  onDone: (usage: FinishedUsage) => void;
 };
 
 export class ApiError extends Error {
@@ -86,6 +103,11 @@ export async function listMessages(conversationId: string, before?: number): Pro
   return response.json();
 }
 
+export async function getUsage(conversationId: string): Promise<StageUsage[]> {
+  const response = await request(`/conversations/${conversationId}/usage`);
+  return response.json();
+}
+
 function handleEvent(block: string, handlers: StreamHandlers): boolean {
   const lines = block.split("\n");
   const name = lines.find((line) => line.startsWith("event: "))?.slice(7);
@@ -98,6 +120,7 @@ function handleEvent(block: string, handlers: StreamHandlers): boolean {
   if (name === "text") handlers.onText(value.text);
   if (name === "error") throw new ApiError(500, value.message);
   if (name === "reply") handlers.onReply(value);
+  if (name === "done") handlers.onDone(value);
   return name === "done";
 }
 
