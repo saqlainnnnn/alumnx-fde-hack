@@ -77,6 +77,27 @@ CREATE INDEX IF NOT EXISTS background_jobs_waiting
 CREATE UNIQUE INDEX IF NOT EXISTS background_jobs_once
     ON background_jobs (conversation_id, kind) WHERE status IN ('queued', 'running');
 
+-- What the user sees while a slow reply is prepared, such as "Reading your resume...".
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS progress TEXT;
+
+-- A resume being read. The file is removed once its text is out, and the row once it is done.
+-- UNIQUE means a user can have only one at a time.
+CREATE TABLE IF NOT EXISTS resume_uploads (
+    message_id BIGINT PRIMARY KEY REFERENCES messages (id) ON DELETE CASCADE,
+    user_id UUID NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
+    file_type TEXT NOT NULL CHECK (file_type IN ('pdf', 'docx')),
+    file BYTEA,
+    text TEXT
+);
+
+-- One resume per user. It belongs to the user, so it outlives the chat it was sent in.
+CREATE TABLE IF NOT EXISTS resumes (
+    user_id UUID PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    profile JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- One row per AI call. Deleting a chat clears the links, which leaves an anonymous record.
 CREATE TABLE IF NOT EXISTS llm_calls (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -105,3 +126,5 @@ ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE llm_calls ENABLE ROW LEVEL SECURITY;
 ALTER TABLE background_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daily_use ENABLE ROW LEVEL SECURITY;
+ALTER TABLE resume_uploads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE resumes ENABLE ROW LEVEL SECURITY;

@@ -3,7 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 import asyncpg
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, StringConstraints
 
@@ -12,9 +12,13 @@ from app.config import settings
 from app.limits import count_use, require_budget
 from app.messages import Message, message_page, reopen_failed_message, save_message
 from app.replies import stream_replies
+from app.resume_files import find_type, read_upload
+from app.resumes import is_reading_resume, save_upload
 from app.usage import StageUsage, usage_of_chat
 
 router = APIRouter(prefix="/api/conversations")
+
+STILL_READING = "I'm still reading your last resume. Please wait a moment and try again."
 
 MessageText = Annotated[
     str,
@@ -116,3 +120,22 @@ async def retry_message(
     if message is None:
         raise HTTPException(409, "This message can't be retried. Please send it again.")
     return stream_replies(pool, user.id, conversation_id, message)
+
+
+@router.post("/{conversation_id}/resume", status_code=202)
+async def upload_resume(
+    conversation_id: UUID, request: Request, user: CurrentUser, pool: Pool
+) -> Message:
+    """The request body is the file itself. A background job reads it and replies in the chat."""
+    await require_conversation(pool, conversation_id, user.id)
+    await require_budget(pool)
+    data = await read_upload(request)
+    file_type = find_type(data)
+    if await is_reading_resume(pool, user.id):
+        raise HTTPException(409, STILL_READING)
+    await count_use(pool, user.id, "resumes")
+    try:
+        return await save_upload(pool, user.id, conversation_id, data, file_type)
+    except asyncpg.UniqueViolationError:
+        # Two uploads arrived at the same moment.
+        raise HTTPException(409, STILL_READING) from None

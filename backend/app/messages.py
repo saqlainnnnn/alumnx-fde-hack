@@ -14,10 +14,13 @@ TITLE_LENGTH = 60
 # A reply always ends before this. If one is still open, the server stopped while writing it.
 REPLY_ABANDONED_AFTER = timedelta(minutes=2)
 
+# Resumes are read by the queue, which has its own retries, so they are never abandoned here.
 COLUMNS = """
-    id, role, content, created_at,
+    id, role, content, created_at, progress,
     CASE
-        WHEN reply_status = 'replying' AND reply_started_at < now() - $1::interval THEN 'failed'
+        WHEN reply_status = 'replying' AND reply_started_at < now() - $1::interval
+            AND NOT EXISTS (SELECT 1 FROM resume_uploads WHERE message_id = messages.id)
+        THEN 'failed'
         ELSE reply_status
     END AS reply_status
 """
@@ -28,44 +31,52 @@ class Message(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     created_at: datetime
-    # These two only matter on user messages: whether it was answered, and what that cost.
+    # These only matter on user messages: whether it was answered, how far a slow reply has got,
+    # and what it cost.
     reply_status: Literal["replying", "done", "failed"]
+    progress: str | None = None
     usage: list[StageUsage] = []
+
+
+async def insert_message(
+    connection: asyncpg.Connection,
+    conversation_id: UUID,
+    role: str,
+    content: str,
+    tool: str | None = None,
+) -> Message:
+    """Must run inside a transaction."""
+    row = await connection.fetchrow(
+        f"""
+        INSERT INTO messages (conversation_id, role, content, tool, reply_status)
+        VALUES ($2, $3, $4, $5, CASE WHEN $3 = 'user' THEN 'replying' ELSE 'done' END)
+        RETURNING {COLUMNS}
+        """,
+        REPLY_ABANDONED_AFTER,
+        conversation_id,
+        role,
+        content,
+        tool,
+    )
+    # The first message becomes the chat title.
+    await connection.execute(
+        """
+        UPDATE conversations
+        SET updated_at = now(),
+            title = CASE WHEN title = 'New chat' THEN $2 ELSE title END
+        WHERE id = $1
+        """,
+        conversation_id,
+        content[:TITLE_LENGTH],
+    )
+    return Message(**row)
 
 
 async def save_message(
     pool: asyncpg.Pool, conversation_id: UUID, role: str, content: str, tool: str | None = None
 ) -> Message:
-    async with pool.acquire() as connection:
-        async with connection.transaction():
-            row = await connection.fetchrow(
-                f"""
-                INSERT INTO messages (
-                    conversation_id, role, content, tool, reply_status, reply_started_at
-                )
-                VALUES (
-                    $2, $3, $4, $5, CASE WHEN $3 = 'user' THEN 'replying' ELSE 'done' END, now()
-                )
-                RETURNING {COLUMNS}
-                """,
-                REPLY_ABANDONED_AFTER,
-                conversation_id,
-                role,
-                content,
-                tool,
-            )
-            # The first message becomes the chat title.
-            await connection.execute(
-                """
-                UPDATE conversations
-                SET updated_at = now(),
-                    title = CASE WHEN title = 'New chat' THEN $2 ELSE title END
-                WHERE id = $1
-                """,
-                conversation_id,
-                content[:TITLE_LENGTH],
-            )
-    return Message(**row)
+    async with pool.acquire() as connection, connection.transaction():
+        return await insert_message(connection, conversation_id, role, content, tool)
 
 
 async def message_page(
@@ -100,6 +111,7 @@ async def reopen_failed_message(
                 reply_status = 'failed'
                 OR (reply_status = 'replying' AND reply_started_at < now() - $1::interval)
             )
+            AND NOT EXISTS (SELECT 1 FROM resume_uploads WHERE message_id = messages.id)
             AND NOT EXISTS (
                 SELECT 1 FROM messages AS later
                 WHERE later.conversation_id = $3 AND later.role = 'user' AND later.id > $2
@@ -115,6 +127,10 @@ async def reopen_failed_message(
 
 async def set_reply_status(pool: asyncpg.Pool, message_id: int, status: str) -> None:
     await pool.execute("UPDATE messages SET reply_status = $2 WHERE id = $1", message_id, status)
+
+
+async def set_progress(pool: asyncpg.Pool, message_id: int, progress: str) -> None:
+    await pool.execute("UPDATE messages SET progress = $2 WHERE id = $1", message_id, progress)
 
 
 async def finished_tools(pool: asyncpg.Pool, conversation_id: UUID, message_id: int) -> set[str]:

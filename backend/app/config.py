@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     alumnx_mcp_url: SecretStr = SecretStr("")
     jobs_timeout_seconds: float = 10
 
+    max_resume_bytes: int = 5_000_000
+
     daily_message_limit: int = 30
     daily_resume_limit: int = 5
     # For the whole app. Reaching it stops all AI calls until midnight in India.

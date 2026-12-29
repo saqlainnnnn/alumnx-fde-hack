@@ -21,9 +21,11 @@ class Job:
     attempts: int
 
 
-async def add_job(pool: asyncpg.Pool, kind: str, conversation_id: UUID) -> None:
+async def add_job(
+    database: asyncpg.Pool | asyncpg.Connection, kind: str, conversation_id: UUID
+) -> None:
     """Does nothing if the same job is already waiting or running."""
-    await pool.execute(
+    await database.execute(
         """
         INSERT INTO background_jobs (kind, conversation_id) VALUES ($1, $2)
         ON CONFLICT DO NOTHING

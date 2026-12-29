@@ -16,19 +16,28 @@ from app.queue import (
     return_job,
     take_job,
 )
+from app.resumes import RESUME_JOB, give_up_on_resume, run_resume_job
 from app.summaries import SUMMARY_JOB, run_summary_job
 
 logger = logging.getLogger(__name__)
 
 CHECK_EVERY_SECONDS = 2
 
-HANDLERS = {SUMMARY_JOB: run_summary_job}
+HANDLERS = {SUMMARY_JOB: run_summary_job, RESUME_JOB: run_resume_job}
+# What to do when a job has used its last attempt.
+GIVE_UP_HANDLERS = {RESUME_JOB: give_up_on_resume}
+
+
+async def handle_failure(pool: asyncpg.Pool, job: Job) -> None:
+    if job.attempts >= MAX_ATTEMPTS and job.kind in GIVE_UP_HANDLERS:
+        await GIVE_UP_HANDLERS[job.kind](pool, job)
+    await fail_job(pool, job)
 
 
 async def run_job(pool: asyncpg.Pool, job: Job) -> None:
     if job.attempts > MAX_ATTEMPTS:
         # The server died during every attempt, so this job may be the cause.
-        await fail_job(pool, job)
+        await handle_failure(pool, job)
         return
     try:
         async with asyncio.timeout(JOB_TIMEOUT_SECONDS):
@@ -40,7 +49,7 @@ async def run_job(pool: asyncpg.Pool, job: Job) -> None:
     except Exception as error:
         # The error text can quote private messages, so only its type is logged.
         logger.warning("Job %s (%s) failed: %s", job.id, job.kind, type(error).__name__)
-        await fail_job(pool, job)
+        await handle_failure(pool, job)
 
 
 async def run_next_job(pool: asyncpg.Pool) -> bool:
