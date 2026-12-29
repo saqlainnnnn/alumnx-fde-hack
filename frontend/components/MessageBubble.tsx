@@ -1,8 +1,6 @@
-type Props = { role: "user" | "assistant"; content: string; time?: string };
+import { formatTime } from "@/lib/dates";
 
-function formatTime(time: string): string {
-  return new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
+type Props = { role: "user" | "assistant"; content: string; time?: string };
 
 export default function MessageBubble({ role, content, time }: Props) {
   const isUser = role === "user";

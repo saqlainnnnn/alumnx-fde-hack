@@ -7,6 +7,9 @@ export type Message = {
   created_at: string;
 };
 
+// Matches page_size in the backend. A full page means there may be more.
+export const PAGE_SIZE = 30;
+
 type StreamHandlers = {
   onSaved: (message: Message) => void;
   onText: (text: string) => void;
@@ -62,8 +65,8 @@ export async function signOut(): Promise<void> {
   await request("/auth/signout", "POST");
 }
 
-export async function listConversations(): Promise<Conversation[]> {
-  const response = await request("/conversations");
+export async function listConversations(offset = 0): Promise<Conversation[]> {
+  const response = await request(`/conversations?offset=${offset}`);
   return response.json();
 }
 
@@ -72,8 +75,13 @@ export async function createConversation(): Promise<Conversation> {
   return response.json();
 }
 
-export async function listMessages(conversationId: string): Promise<Message[]> {
-  const response = await request(`/conversations/${conversationId}/messages`);
+export async function deleteConversation(conversationId: string): Promise<void> {
+  await request(`/conversations/${conversationId}`, "DELETE");
+}
+
+export async function listMessages(conversationId: string, before?: number): Promise<Message[]> {
+  const query = before ? `?before=${before}` : "";
+  const response = await request(`/conversations/${conversationId}/messages${query}`);
   return response.json();
 }
 

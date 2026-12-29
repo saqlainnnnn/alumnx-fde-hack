@@ -75,5 +75,46 @@ async def test_messages_load_in_pages(signed_in, running_app):
     assert contents == list(range(1, 36))
 
 
+async def test_deleting_a_chat_removes_its_messages(signed_in, running_app):
+    client = await signed_in("asha@example.com")
+    kept, deleted = await start_chat(client), await start_chat(client)
+    for conversation_id in (kept, deleted):
+        url = f"/api/conversations/{conversation_id}/messages"
+        await client.post(url, json={"content": "Hello"})
+
+    assert (await client.delete(f"/api/conversations/{deleted}")).status_code == 204
+    assert (await client.get(f"/api/conversations/{deleted}/messages")).status_code == 404
+    assert [chat["id"] for chat in (await client.get("/api/conversations")).json()] == [kept]
+    assert await running_app.state.pool.fetchval("SELECT count(*) FROM messages") == 2
+
+
+async def test_users_cannot_delete_each_others_chats(signed_in):
+    asha = await signed_in("asha@example.com")
+    ravi = await signed_in("ravi@example.com")
+    conversation_id = await start_chat(asha)
+    assert (await ravi.delete(f"/api/conversations/{conversation_id}")).status_code == 404
+    assert (await asha.get(f"/api/conversations/{conversation_id}/messages")).status_code == 200
+
+
+async def test_chat_list_is_recent_first_in_pages_without_empty_chats(signed_in, running_app):
+    client = await signed_in("asha@example.com")
+    await start_chat(client)
+    await running_app.state.pool.execute(
+        """
+        WITH chats AS (
+            INSERT INTO conversations (user_id, title, updated_at)
+            SELECT users.id, number::text, now() + number * interval '1 minute'
+            FROM users, generate_series(1, 35) AS number
+            RETURNING id
+        )
+        INSERT INTO messages (conversation_id, role, content) SELECT id, 'user', 'Hi' FROM chats
+        """
+    )
+    first = (await client.get("/api/conversations")).json()
+    second = (await client.get("/api/conversations", params={"offset": 30})).json()
+    titles = [int(chat["title"]) for chat in first + second]
+    assert titles == list(range(35, 0, -1))
+
+
 async def test_health(new_client):
     assert (await new_client().get("/health")).json() == {"status": "ok"}

@@ -19,3 +19,17 @@ body {
   outline: 3px solid #1d4ed8;
   outline-offset: 2px;
 }
+
+@utility icon-button {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+
+  &:hover {
+    background: rgb(0 0 0 / 0.12);
+  }
+}

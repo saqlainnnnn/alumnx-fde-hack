@@ -1,5 +1,6 @@
 "use client";
 
+import { SendHorizontal } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
 type Props = {
@@ -38,9 +39,11 @@ export default function MessageForm({ draft, isBusy, onChange, onSend }: Props) 
       />
       <button
         disabled={isBusy || !draft.trim()}
-        className="rounded-full bg-action px-5 py-2.5 font-semibold text-white disabled:opacity-60"
+        aria-label="Send"
+        title="Send"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-white disabled:opacity-60"
       >
-        Send
+        <SendHorizontal aria-hidden size={20} />
       </button>
     </form>
   );

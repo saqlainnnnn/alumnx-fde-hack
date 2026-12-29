@@ -104,6 +104,7 @@ async def list_conversations(
         """
         SELECT id, title, updated_at FROM conversations
         WHERE user_id = $1
+            AND EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id)
         ORDER BY updated_at DESC, id DESC
         LIMIT $2 OFFSET $3
         """,
@@ -112,6 +113,13 @@ async def list_conversations(
         offset,
     )
     return [Conversation(**row) for row in rows]
+
+
+@router.delete("/{conversation_id}", status_code=204)
+async def delete_conversation(conversation_id: UUID, user: CurrentUser, pool: Pool) -> None:
+    """Also deletes the chat's messages, through the foreign key."""
+    await require_conversation(pool, conversation_id, user.id)
+    await pool.execute("DELETE FROM conversations WHERE id = $1", conversation_id)
 
 
 @router.get("/{conversation_id}/messages")
