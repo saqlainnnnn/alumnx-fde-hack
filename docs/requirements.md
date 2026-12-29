@@ -90,5 +90,4 @@ Cut in this order: the unanswered-questions list (8.2), the view and clear scree
 
 ## Still to confirm
 
-- Which job fields the portal returns. This decides how much of 5.2 and 5.3 can be done by simple rules.
 - The size of the Gemini credit, which may lower the $20 cap.

@@ -121,7 +121,6 @@ The target is 500 daily users sending about 10 messages each, with 50 chatting a
 
 ## Still to confirm
 
-- The exact inputs and outputs of the two MCP search tools. They will be inspected before the job code is written.
 - The Gemini rate limit on our project. At peak, 50 users could use roughly 1 million input tokens a minute (*estimate*), and cached tokens count in full.
 - That streamed replies work when API calls are routed through the website's address. If not, the browser will call the API directly.
 

@@ -16,8 +16,8 @@ Last updated: 29 December 2026.
 | 6 | Token and cost display | 3 | Built |
 | 7 | Limits and failures | 3 | Built |
 | | **Phase 3: Resume to jobs (31 Dec-1 Jan)** | | |
-| 8 | Job search without a resume | 3 | **Next**, needs `ALUMNX_MCP_URL` |
-| 9 | Resume to profile | 3, 5 | To do |
+| 8 | Job search without a resume | 3 | Built |
+| 9 | Resume to profile | 3, 5 | **Next** |
 | 10 | Ranked job matches | 8, 9 | To do |
 | 11 | Memory and resume controls | 9 | To do |
 | 12 | Mixed requests | 10, 11 | To do |

@@ -4,7 +4,7 @@ A WhatsApp-style AI agent for [Alumnx AI Labs](https://alumnx.com). It answers q
 
 Built as a solo entry for the Alumnx AI FDE Talent Hunt.
 
-> **Status: in progress.** Sign-in, chat history and streamed answers from the Knowledge Base work locally. The rest of this README describes the plan. The live link and measured results will be added once they exist.
+> **Status: in progress.** Sign-in, chat history and streamed answers from the Knowledge Base and job search by role or skill work locally. The rest of this README describes the plan. The live link and measured results will be added once they exist.
 
 ## What it will do
 
@@ -28,13 +28,13 @@ A planner (one small Gemini call) picks which tools a message needs, and the bac
 
 ## Run it locally
 
-You need Docker, [uv](https://docs.astral.sh/uv/), Node.js 22 and a [Gemini API key](https://aistudio.google.com/api-keys).
+You need Docker, [uv](https://docs.astral.sh/uv/), Node.js 22, a [Gemini API key](https://aistudio.google.com/api-keys) and your personal link from the [Alumnx Jobs portal](https://alumnx.com/jobs).
 
 1. Start Postgres:
    ```bash
    docker run -d --name alumnx-fde-db -e POSTGRES_PASSWORD=local -e POSTGRES_DB=alumnx -p 127.0.0.1:5544:5432 postgres:17-alpine
    ```
-2. Create your settings file, then add your key after `GEMINI_API_KEY=`:
+2. Create your settings file, then add your key after `GEMINI_API_KEY=` and your portal link after `ALUMNX_MCP_URL=`. Without the link, chat works but job search is unavailable:
    ```bash
    cp .env.example .env
    ```
@@ -50,7 +50,7 @@ You need Docker, [uv](https://docs.astral.sh/uv/), Node.js 22 and a [Gemini API 
    npm run dev
    ```
 
-The backend tests use a fake Gemini, so they are free to run. Create the test database once, then run them:
+The backend tests use a fake Gemini and a fake jobs portal, so they are free to run. Create the test database once, then run them:
 
 ```bash
 docker exec alumnx-fde-db createdb -U postgres alumnx_test
@@ -58,7 +58,7 @@ cd backend
 uv run pytest
 ```
 
-To check the planner with real Gemini calls (about 2.5 minutes, paced for a free key):
+To check the planner with real Gemini calls (about 3 minutes, paced for a free key):
 
 ```bash
 cd backend
@@ -97,5 +97,6 @@ The reasons and trade-offs are in the [architecture document](docs/architecture.
 
 - [Build plan and status](docs/plan.md)
 - [Architecture](docs/architecture.md)
+- [What the jobs portal returns](docs/jobs-portal.md)
 - [Functional requirements](docs/requirements.md)
 - [Non-functional requirements](docs/non-functional-requirements.md)
