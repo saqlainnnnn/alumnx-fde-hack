@@ -7,6 +7,8 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", TEST_DATABASE)
 os.environ["COOKIE_SECURE"] = "false"
 # Tests use a fake Gemini, so they are free and never need a real key.
 os.environ["GEMINI_API_KEY"] = "test-key"
+# No test can reach the real jobs portal.
+os.environ["ALUMNX_MCP_URL"] = ""
 os.environ["KNOWLEDGE_CACHE_ENABLED"] = "false"
 # Tests run background jobs themselves, one at a time.
 os.environ["WORKER_COUNT"] = "0"
@@ -34,6 +36,7 @@ class FakeGemini:
             {
                 "tools": ["answer_from_kb"],
                 "question_without_jobs": None,
+                "job_search": None,
                 "category": "fees_plans",
                 "goals": None,
             }

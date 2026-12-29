@@ -1,5 +1,7 @@
 # Each case: the message, the tools it needs, and every category we would accept.
 # "keeps" is a word that must survive when the job part is removed from a mixed message.
+# "search" is the expected job search. The first keyword must be in "keywords".
+# An empty list means the user named no role or skill.
 # "goal" is a word the saved goals must contain. Without it, the goals must not change.
 
 [[cases]]
@@ -74,32 +76,38 @@ categories = ["about_alumnx", "jobs_resume"]
 
 [[cases]]
 message = "Find me React jobs in Bangalore"
+search = { keywords = ["react"], locations = ["bangalore", "bengaluru"] }
 tools = ["find_jobs"]
 categories = ["jobs_resume"]
 
 [[cases]]
 message = "any openings for data scientists?"
+search = { keywords = ["data scientist"] }
 tools = ["find_jobs"]
 categories = ["jobs_resume"]
 
 [[cases]]
 message = "Which jobs match my resume?"
+search = { keywords = [] }
 tools = ["find_jobs"]
 categories = ["jobs_resume"]
 
 [[cases]]
 message = "Show me some AI engineer roles I could apply to"
+search = { keywords = ["ai engineer"] }
 tools = ["find_jobs"]
 categories = ["jobs_resume"]
 
 [[cases]]
 message = "Which program suits my resume, and what jobs fit me now?"
+search = { keywords = [] }
 keeps = "program"
 tools = ["answer_from_kb", "find_jobs"]
 categories = ["programs_curriculum", "jobs_resume"]
 
 [[cases]]
 message = "How much is the placement plan? Also show me Python jobs."
+search = { keywords = ["python"] }
 keeps = "placement"
 tools = ["answer_from_kb", "find_jobs"]
 categories = ["fees_plans", "jobs_resume"]
@@ -145,12 +153,14 @@ categories = ["fees_plans"]
 
 [[cases]]
 message = "yes please"
+search = { keywords = ["react"] }
 earlier = [["user", "I know React"], ["assistant", "Would you like me to search for React job openings?"]]
 tools = ["find_jobs"]
 categories = ["jobs_resume"]
 
 [[cases]]
 message = "what about Pune?"
+search = { keywords = ["java"], locations = ["pune"] }
 earlier = [["user", "Find me Java jobs in Chennai"], ["assistant", "Here are 3 Java jobs in Chennai."]]
 tools = ["find_jobs"]
 categories = ["jobs_resume"]
@@ -172,12 +182,39 @@ categories = ["other", "out_of_scope"]
 
 [[cases]]
 message = "When do classes start and are there any data science openings in Hyderabad?"
+search = { keywords = ["data science"], locations = ["hyderabad"] }
 keeps = "classes"
 tools = ["answer_from_kb", "find_jobs"]
 categories = ["dates_schedule", "jobs_resume"]
 
 [[cases]]
 message = "hi! find me react jobs and tell me who the founder is"
+search = { keywords = ["react"] }
 keeps = "founder"
 tools = ["answer_from_kb", "find_jobs"]
 categories = ["about_alumnx", "jobs_resume"]
+
+[[cases]]
+message = "remote python jobs for freshers"
+search = { keywords = ["python"], locations = ["remote"], years = 0 }
+tools = ["find_jobs"]
+categories = ["jobs_resume"]
+
+[[cases]]
+message = "I have 3 years of experience, any backend developer openings in Chennai?"
+search = { keywords = ["backend", "backend developer"], locations = ["chennai"], years = 3 }
+tools = ["find_jobs"]
+categories = ["jobs_resume"]
+
+[[cases]]
+message = "show me some jobs"
+search = { keywords = [] }
+tools = ["find_jobs"]
+categories = ["jobs_resume"]
+
+[[cases]]
+message = "find jobs for me"
+saved_goals = ["Wants to become a data scientist"]
+search = { keywords = ["data scientist"] }
+tools = ["find_jobs"]
+categories = ["jobs_resume"]

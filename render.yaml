@@ -17,3 +17,5 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: ALUMNX_MCP_URL
+        sync: false

@@ -4,7 +4,7 @@ import json
 import pytest
 
 from app.config import settings
-from app.tools import JOBS_NOT_READY
+from app.jobs import ASK_FOR_ROLE
 
 
 def plan(tools, category="jobs_resume", goals=None, question=None) -> str:
@@ -12,6 +12,7 @@ def plan(tools, category="jobs_resume", goals=None, question=None) -> str:
         {
             "tools": tools,
             "question_without_jobs": question,
+            "job_search": None,
             "category": category,
             "goals": goals,
         }
@@ -36,7 +37,7 @@ async def test_job_request_does_not_ask_the_knowledge_base(signed_in, fake_gemin
     fake_gemini.plan = plan(["find_jobs"])
     client = await signed_in("asha@example.com")
     _, messages = await ask(client, "Find React jobs")
-    assert [message["content"] for message in messages[1:]] == [JOBS_NOT_READY]
+    assert [message["content"] for message in messages[1:]] == [ASK_FOR_ROLE]
     assert fake_gemini.requests == []
 
 
@@ -45,7 +46,7 @@ async def test_mixed_request_gets_the_answer_first_then_jobs(signed_in, fake_gem
     client = await signed_in("asha@example.com")
     response, messages = await ask(client, "What does it cost, and any React jobs?")
     contents = [message["content"] for message in messages[1:]]
-    assert contents == ["The Standard plan costs ₹20,060.", JOBS_NOT_READY]
+    assert contents == ["The Standard plan costs ₹20,060.", ASK_FOR_ROLE]
     assert fake_gemini.requests[0]["contents"][-1].parts[0].text == "What does it cost?"
     assert messages[0]["content"] == "What does it cost, and any React jobs?"
     assert response.text.count("event: reply") == 2

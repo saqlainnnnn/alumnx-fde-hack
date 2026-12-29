@@ -27,12 +27,31 @@ def find_problems(case: dict, plan) -> list[str]:
     question = (plan.question_without_jobs or "").lower()
     if "keeps" in case and (case["keeps"] not in question or "jobs" in question):
         problems.append(f"question without jobs {plan.question_without_jobs!r}")
+    problems += find_search_problems(case, plan.job_search)
     if "goal" in case:
         goals = " ".join(plan.goals or []).lower()
         if case["goal"].lower() not in goals or len(plan.goals or []) != 1:
             problems.append(f"goals {plan.goals}")
     elif plan.goals is not None and plan.goals != case.get("saved_goals", []):
         problems.append(f"unexpected goals {plan.goals}")
+    return problems
+
+
+def find_search_problems(case: dict, search) -> list[str]:
+    wanted = case.get("search")
+    if wanted is None:
+        return [] if search is None else [f"unexpected search {search}"]
+    if search is None:
+        return ["no search"]
+    problems = []
+    keywords = [keyword.lower() for keyword in search.keywords]
+    accepted = wanted["keywords"]
+    if bool(keywords) != bool(accepted) or (accepted and keywords[0] not in accepted):
+        problems.append(f"keywords {search.keywords}")
+    if (search.location or "").lower() not in wanted.get("locations", [""]):
+        problems.append(f"location {search.location}")
+    if search.years_of_experience != wanted.get("years"):
+        problems.append(f"years {search.years_of_experience}")
     return problems
 
 

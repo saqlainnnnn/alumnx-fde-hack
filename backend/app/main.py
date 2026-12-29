@@ -12,8 +12,11 @@ from app.worker import start_workers, stop_workers
 
 logging.basicConfig(level=logging.INFO)
 # These log every web address they call, and the jobs link must never be logged.
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("google_genai").setLevel(logging.WARNING)
+for name in ("httpx", "httpx2", "google_genai"):
+    logging.getLogger(name).setLevel(logging.WARNING)
+# The MCP library also puts addresses and replies in its warnings. jobs_portal.py logs failures.
+for name in ("mcp", "client"):
+    logging.getLogger(name).setLevel(logging.CRITICAL)
 logger = logging.getLogger(__name__)
 
 

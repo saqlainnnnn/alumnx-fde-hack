@@ -13,6 +13,7 @@ BOTH_TOOLS = json.dumps(
     {
         "tools": ["answer_from_kb", "find_jobs"],
         "question_without_jobs": "What does it cost?",
+        "job_search": None,
         "category": "fees_plans",
         "goals": None,
     }

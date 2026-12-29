@@ -6,11 +6,8 @@ from uuid import UUID
 import asyncpg
 
 from app.answers import stream_answer
+from app.jobs import find_jobs
 from app.planner import Plan, Tool
-
-JOBS_NOT_READY = (
-    "I can't search for jobs in this chat yet. You can browse current openings at alumnx.com/jobs."
-)
 
 
 async def run_tool(
@@ -22,5 +19,4 @@ async def run_tool(
         ):
             yield text
     if tool == Tool.FIND_JOBS:
-        # Ticket 08 replaces this with a real search.
-        yield JOBS_NOT_READY
+        yield await find_jobs(plan.job_search)

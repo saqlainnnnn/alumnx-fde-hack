@@ -43,15 +43,29 @@ class Category(StrEnum):
 Goal = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
 
 
+Keyword = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+
+class JobSearch(BaseModel):
+    keywords: list[Keyword] = Field(max_length=3)
+    location: str | None = Field(max_length=60)
+    years_of_experience: int | None = Field(ge=0, le=50)
+
+
 class Plan(BaseModel):
     tools: list[Tool] = Field(min_length=1, max_length=2)
     question_without_jobs: str | None = Field(max_length=4000)
+    job_search: JobSearch | None
     category: Category
     goals: list[Goal] | None = Field(max_length=5)
 
 
 FALLBACK_PLAN = Plan(
-    tools=[Tool.ANSWER_FROM_KB], question_without_jobs=None, category=Category.OTHER, goals=None
+    tools=[Tool.ANSWER_FROM_KB],
+    question_without_jobs=None,
+    job_search=None,
+    category=Category.OTHER,
+    goals=None,
 )
 
 INSTRUCTIONS = """You plan replies for the chat assistant of Alumnx AI Labs, an AI training company.
@@ -67,6 +81,16 @@ Use both only when the message asks for job openings and also asks something els
 question_without_jobs: only when using both tools. The latest message in the user's own words, with
 the request for job openings removed. Otherwise null.
 - "What does it cost? Also show me Python jobs" becomes "What does it cost?"
+
+job_search: only when using find_jobs. Otherwise null.
+- keywords: up to 3 roles or skills to search for, best first. The job board finds only exact
+  phrases, so keep each one short: "React", not "React developer jobs". Leave out words such as
+  jobs, openings, fresher, remote and place names. "data scientists" becomes "data scientist".
+- If the user names no role or skill, use the earlier messages, then the saved goals. If those don't
+  help either, return an empty list. Never guess a role.
+- location: one city or country, or "remote" or "hybrid", if the user asks for it. Otherwise null.
+- years_of_experience: only if the user says it. Use 0 for freshers, students and internships.
+- For a follow-up such as "what about Pune?", keep the rest of the earlier search.
 
 category: the main topic of the latest message.
 - programs_curriculum: what a program covers, who it is for, or which one to choose

@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     knowledge_cache_enabled: bool = False
     recent_message_count: int = 10
 
+    # Treat it like a password. Without it, job search is unavailable and chat still works.
+    alumnx_mcp_url: SecretStr = SecretStr("")
+    jobs_timeout_seconds: float = 10
+
     daily_message_limit: int = 30
     daily_resume_limit: int = 5
     # For the whole app. Reaching it stops all AI calls until midnight in India.
