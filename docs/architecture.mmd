@@ -1,0 +1,49 @@
+%%{init: {"theme":"default","flowchart":{"wrappingWidth":420,"nodeSpacing":45,"rankSpacing":38}}}%%
+flowchart TD
+    U(["User on phone or laptop"]) --> UI["WhatsApp-style chat<br/>Next.js"]
+    UI -->|"message or resume"| API["FastAPI backend<br/>check login and limits, save the message first"]
+    API --> P
+
+    subgraph AGENT[" "]
+        P["ALUMNX AGENT: Planner (Gemini)<br/>picks one or more tools, labels the question type"]
+        T1["Tool 1: answer_from_kb<br/>Gemini + full Knowledge Base,<br/>profile, summary, last 10 messages"]
+        T2["Tool 2: read_resume<br/>Gemini extracts skills, experience,<br/>qualifications; file is then deleted"]
+        T3["Tool 3: search_jobs<br/>allowlist: 2 search tools only"]
+        T4["Tool 4: rank_jobs<br/>remove duplicates and clear mismatches,<br/>then Gemini scores against the resume"]
+        P -->|"Alumnx question"| T1
+        P -->|"resume uploaded"| T2
+        P -->|"wants jobs"| T3
+        T2 --> T3
+        T3 -->|"has a resume"| T4
+    end
+
+    T3 <--> MCP[["Alumnx Jobs MCP<br/>search_jobs_by_keyword<br/>search_jobs_by_resume"]]
+
+    T1 --> A1["Streamed answer,<br/>or 'I don't have that information'"]
+    T3 -->|"no resume"| A2["Keyword results,<br/>marked not personalised"]
+    T3 -.->|"portal is down"| A3["'Job search is unavailable',<br/>chat keeps working"]
+    T4 --> A4["Up to 5 jobs: title, why it fits,<br/>exact link from the portal"]
+
+    A1 --> REPLY["Reply in chat<br/>with tokens and cost"]
+    A2 --> REPLY
+    A3 --> REPLY
+    A4 --> REPLY
+
+    REPLY -->|"user rates it: Happy / Neutral / Not happy"| H["Human Provided"]
+    REPLY -->|"no rating after 10 quiet minutes"| S["AI Evaluated<br/>Gemini judges the conversation"]
+    REPLY --> DB
+    H --> DB[("Postgres<br/>chats, resume profiles, background jobs,<br/>feedback, AI sentiment, token and cost log")]
+    S --> DB
+    DB --> D["Analytics dashboard<br/>admin login"]
+
+    classDef agent fill:#fff8e1,stroke:#f9a825,color:#3e2c00
+    classDef tool fill:#e3f2fd,stroke:#1565c0,color:#0d2b45
+    classDef ext fill:#fff3e0,stroke:#e65100,color:#4a2500
+    classDef store fill:#ede7f6,stroke:#5e35b1,color:#2a1458
+    classDef out fill:#e8f5e9,stroke:#2e7d32,color:#12351a
+    class P agent
+    class T1,T2,T3,T4 tool
+    class MCP ext
+    class DB store
+    class A1,A2,A3,A4,REPLY,H,S,D out
+    style AGENT fill:#fafafa,stroke:#9e9e9e
