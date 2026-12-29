@@ -47,6 +47,14 @@ def build_config(
     return config
 
 
+async def generate_text(
+    pool: asyncpg.Pool, call: Call, instructions: str, contents: list[types.Content]
+) -> str:
+    """Returns the whole reply at once."""
+    parts = [text async for text in stream_text(pool, call, instructions, contents)]
+    return "".join(parts).strip()
+
+
 async def generate_json[Model: BaseModel](
     pool: asyncpg.Pool,
     call: Call,

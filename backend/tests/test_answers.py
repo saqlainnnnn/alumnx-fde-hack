@@ -7,6 +7,7 @@ from google.genai import errors
 
 from app.chats import finish_replies
 from app.config import settings
+from app.history import MOST_MESSAGES_SENT
 from app.knowledge import INSTRUCTIONS, KNOWLEDGE_BASE, KnowledgeCache
 from app.usage import Tokens, cost_in_usd
 
@@ -53,14 +54,15 @@ async def test_answer_gets_the_rules_the_date_and_earlier_messages(signed_in, fa
     ]
 
 
-async def test_only_recent_messages_are_sent(signed_in, fake_gemini):
+async def test_messages_sent_have_an_upper_limit(signed_in, fake_gemini):
     client = await signed_in("asha@example.com")
     chat = await start_chat(client)
-    for number in range(8):
+    # No summary runs here, as if the worker had fallen behind.
+    for number in range(18):
         await ask(client, chat, f"Question {number}")
     texts = sent_texts(fake_gemini.requests[-1])
-    assert len(texts) == settings.recent_message_count
-    assert texts[-1] == ("user", "Question 7")
+    assert len(texts) == MOST_MESSAGES_SENT
+    assert texts[-1] == ("user", "Question 17")
 
 
 async def test_usage_is_saved_and_outlives_the_chat(signed_in, running_app):

@@ -19,7 +19,8 @@ class Call:
 
     stage: str
     conversation_id: UUID
-    message_id: int
+    # Empty for background work that no single message asked for.
+    message_id: int | None
 
 
 @dataclass

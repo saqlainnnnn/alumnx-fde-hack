@@ -14,6 +14,7 @@ from pydantic import BaseModel, StringConstraints
 from app.auth import CurrentUser, Pool
 from app.config import settings
 from app.planner import Plan, Tool, make_plan
+from app.summaries import queue_summary
 from app.tools import run_tool
 
 logger = logging.getLogger(__name__)
@@ -182,6 +183,7 @@ async def write_replies(
         for tool in plan.tools:
             await write_one_reply(tool, plan, pool, conversation_id, message_id, events)
         events.put_nowait(stream_event("done", {}))
+        await queue_summary(pool, conversation_id)
     except Exception:
         logger.exception("Reply failed for message %s", message_id)
         events.put_nowait(stream_event("error", {"message": REPLY_FAILED}))

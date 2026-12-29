@@ -21,5 +21,8 @@ class Settings(BaseSettings):
     knowledge_cache_enabled: bool = False
     recent_message_count: int = 10
 
+    # How many background jobs run at once.
+    worker_count: int = 2
+
 
 settings = Settings()

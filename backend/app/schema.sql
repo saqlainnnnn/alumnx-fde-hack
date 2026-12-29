@@ -39,6 +39,30 @@ CREATE INDEX IF NOT EXISTS messages_conversation ON messages (conversation_id, i
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS category TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS goals TEXT[] NOT NULL DEFAULT '{}';
 
+-- A running summary of older messages, and the last message it covers.
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS summary TEXT NOT NULL DEFAULT '';
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS summary_until BIGINT NOT NULL DEFAULT 0;
+
+-- Slow work that runs outside a request. A running job holds a lease. If the server dies,
+-- the lease runs out and the job is picked up again.
+CREATE TABLE IF NOT EXISTS background_jobs (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    kind TEXT NOT NULL,
+    conversation_id UUID NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'queued'
+        CHECK (status IN ('queued', 'running', 'done', 'failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    run_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    lease_until TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS background_jobs_waiting
+    ON background_jobs (run_at) WHERE status IN ('queued', 'running');
+-- The same work is never queued twice for one chat.
+CREATE UNIQUE INDEX IF NOT EXISTS background_jobs_once
+    ON background_jobs (conversation_id, kind) WHERE status IN ('queued', 'running');
+
 -- One row per AI call. Deleting a chat clears the links, which leaves an anonymous record.
 CREATE TABLE IF NOT EXISTS llm_calls (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -65,3 +89,4 @@ ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE llm_calls ENABLE ROW LEVEL SECURITY;
+ALTER TABLE background_jobs ENABLE ROW LEVEL SECURITY;

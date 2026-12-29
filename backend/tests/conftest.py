@@ -8,6 +8,8 @@ os.environ["COOKIE_SECURE"] = "false"
 # Tests use a fake Gemini, so they are free and never need a real key.
 os.environ["GEMINI_API_KEY"] = "test-key"
 os.environ["KNOWLEDGE_CACHE_ENABLED"] = "false"
+# Tests run background jobs themselves, one at a time.
+os.environ["WORKER_COUNT"] = "0"
 
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
