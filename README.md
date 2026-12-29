@@ -4,7 +4,7 @@ A WhatsApp-style AI agent for [Alumnx AI Labs](https://alumnx.com). It answers q
 
 Built as a solo entry for the Alumnx AI FDE Talent Hunt.
 
-> **Status: design finished, app not built yet.** This README describes the plan. Setup steps, the live link and test results will be added as each part is built and tested.
+> **Status: in progress.** Sign-in and saved, streamed messages work locally. Replies are a placeholder until Gemini is connected. The rest of this README describes the plan. The live link and measured results will be added once they exist.
 
 ## What it will do
 
@@ -26,6 +26,38 @@ A planner (one small Gemini call) picks which tools a message needs, and the bac
 | AI model | Gemini API | Google |
 | Job search | Alumnx Jobs MCP server | Alumnx |
 
+## Run it locally
+
+You need Docker, [uv](https://docs.astral.sh/uv/) and Node.js 22.
+
+1. Start Postgres:
+   ```bash
+   docker run -d --name alumnx-fde-db -e POSTGRES_PASSWORD=local -e POSTGRES_DB=alumnx -p 127.0.0.1:5544:5432 postgres:17-alpine
+   ```
+2. Create your settings file:
+   ```bash
+   cp .env.example .env
+   ```
+3. Start the backend. It creates its own tables:
+   ```bash
+   cd backend
+   uv run uvicorn app.main:app --port 8100
+   ```
+4. In another terminal, start the site, then open http://localhost:3000:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+To run the backend tests, create the test database once, then run them:
+
+```bash
+docker exec alumnx-fde-db createdb -U postgres alumnx_test
+cd backend
+uv run pytest
+```
+
 ## Main technical decisions
 
 - **No vector database.** The whole Knowledge Base fits in the prompt, so searching it in pieces could only lose information. If it grew to hundreds of pages, RAG with pgvector would make sense.
@@ -46,6 +78,7 @@ The reasons and trade-offs are in the [architecture document](docs/architecture.
 ## Progress
 
 - [x] Requirements and architecture
+- [ ] Working skeleton: sign-in, saved messages and streaming (works locally, not deployed yet)
 - [ ] Scope 1: chat, with token and cost tracking
 - [ ] Scope 2: resume to jobs
 - [ ] Scope 3: dashboard, feedback and sentiment

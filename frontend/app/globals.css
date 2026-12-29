@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --color-header: #075e54;
+  --color-action: #00796b;
+  --color-wallpaper: #efeae2;
+  --color-sent: #d9fdd3;
+  --color-ink: #111b21;
+  --color-muted: #54656f;
+}
+
+body {
+  background: var(--color-wallpaper);
+  color: var(--color-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}

@@ -1,0 +1,121 @@
+export type Conversation = { id: string; title: string; updated_at: string };
+
+export type Message = {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+};
+
+type StreamHandlers = {
+  onSaved: (message: Message) => void;
+  onText: (text: string) => void;
+  onDone: (message: Message) => void;
+};
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function readError(response: Response): Promise<ApiError> {
+  const body = await response.json().catch(() => null);
+  const detail = body?.detail;
+  if (typeof detail === "string") {
+    return new ApiError(response.status, detail);
+  }
+  if (response.status === 422) {
+    return new ApiError(422, "Please check what you entered and try again.");
+  }
+  return new ApiError(response.status, "The server is not responding. Please try again.");
+}
+
+async function request(path: string, method = "GET", body?: object): Promise<Response> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return response;
+}
+
+export async function checkSignedIn(): Promise<void> {
+  await request("/auth/me");
+}
+
+export async function signUp(email: string, password: string): Promise<void> {
+  await request("/auth/signup", "POST", { email, password });
+}
+
+export async function signIn(email: string, password: string): Promise<void> {
+  await request("/auth/signin", "POST", { email, password });
+}
+
+export async function signOut(): Promise<void> {
+  await request("/auth/signout", "POST");
+}
+
+export async function listConversations(): Promise<Conversation[]> {
+  const response = await request("/conversations");
+  return response.json();
+}
+
+export async function createConversation(): Promise<Conversation> {
+  const response = await request("/conversations", "POST");
+  return response.json();
+}
+
+export async function listMessages(conversationId: string): Promise<Message[]> {
+  const response = await request(`/conversations/${conversationId}/messages`);
+  return response.json();
+}
+
+function handleEvent(block: string, handlers: StreamHandlers): boolean {
+  const lines = block.split("\n");
+  const name = lines.find((line) => line.startsWith("event: "))?.slice(7);
+  const data = lines.find((line) => line.startsWith("data: "))?.slice(6);
+  if (!name || !data) {
+    return false;
+  }
+  const value = JSON.parse(data);
+  if (name === "saved") handlers.onSaved(value);
+  if (name === "text") handlers.onText(value.text);
+  if (name === "error") throw new ApiError(500, value.message);
+  if (name === "done") {
+    handlers.onDone(value);
+    return true;
+  }
+  return false;
+}
+
+export async function sendMessage(
+  conversationId: string,
+  content: string,
+  handlers: StreamHandlers,
+): Promise<void> {
+  const path = `/conversations/${conversationId}/messages`;
+  const response = await request(path, "POST", { content });
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let finished = false;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() ?? "";
+    for (const block of blocks) {
+      finished = handleEvent(block, handlers) || finished;
+    }
+  }
+  if (!finished) {
+    throw new ApiError(0, "The connection dropped. Your message is saved.");
+  }
+}

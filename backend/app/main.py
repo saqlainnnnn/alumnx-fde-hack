@@ -1,0 +1,35 @@
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException
+
+from app import auth, chats
+from app.auth import Pool
+from app.database import create_tables, open_pool
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.pool = await open_pool()
+    await create_tables(app.state.pool)
+    yield
+    await app.state.pool.close()
+
+
+app = FastAPI(title="Alumnx Agent", lifespan=lifespan)
+app.include_router(auth.router)
+app.include_router(chats.router)
+
+
+@app.api_route("/health", methods=["GET", "HEAD"])
+async def health(pool: Pool) -> dict[str, str]:
+    try:
+        await pool.fetchval("SELECT 1", timeout=5)
+    except Exception:
+        logger.exception("Health check could not reach the database")
+        raise HTTPException(503, "Database unavailable.") from None
+    return {"status": "ok"}
