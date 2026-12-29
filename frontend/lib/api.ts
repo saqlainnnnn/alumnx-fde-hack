@@ -13,8 +13,10 @@ export type Message = {
   role: "user" | "assistant";
   content: string;
   created_at: string;
-  // These two only matter on user messages: whether it was answered, and what that cost.
+  // These only matter on user messages: whether it was answered, how far a slow reply has got,
+  // and what it cost.
   reply_status: "replying" | "done" | "failed";
+  progress: string | null;
   usage: StageUsage[];
 };
 
@@ -28,6 +30,8 @@ export type Finished = {
 
 // Matches page_size in the backend. A full page means there may be more.
 export const PAGE_SIZE = 30;
+// Matches max_resume_bytes in the backend.
+export const MAX_RESUME_BYTES = 5_000_000;
 
 export type StreamHandlers = {
   onSaved: (message: Message) => void;
@@ -145,6 +149,19 @@ export async function retryMessage(
 ): Promise<void> {
   const path = `/conversations/${conversationId}/messages/${messageId}/retry`;
   await readStream(await request(path, "POST"), handlers);
+}
+
+// The server checks the file and replies in the chat once it has read it.
+export async function uploadResume(conversationId: string, file: File): Promise<Message> {
+  const response = await fetch(`/api/conversations/${conversationId}/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: file,
+  });
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return response.json();
 }
 
 async function readStream(response: Response, handlers: StreamHandlers): Promise<void> {

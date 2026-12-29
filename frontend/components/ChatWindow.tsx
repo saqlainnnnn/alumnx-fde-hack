@@ -144,6 +144,14 @@ export default function ChatWindow(props: Props) {
     };
   }
 
+  async function startChat(replyText: string): Promise<string> {
+    const { id } = await api.createConversation();
+    setChat({ id, messages: [], hasOlder: false, usage: [] });
+    setReply({ chatId: id, text: replyText });
+    onCreated(id);
+    return id;
+  }
+
   async function send(text: string) {
     const content = text.trim();
     if (!content || isBusy) return;
@@ -154,10 +162,7 @@ export default function ChatWindow(props: Props) {
     setReply({ chatId, text: "" });
     try {
       if (!chatId) {
-        chatId = (await api.createConversation()).id;
-        setChat({ id: chatId, messages: [], hasOlder: false, usage: [] });
-        setReply({ chatId, text: "" });
-        onCreated(chatId);
+        chatId = await startChat("");
       }
       const savedChatId = chatId;
       const handlers = handlersFor(savedChatId, (message) => {
@@ -172,6 +177,29 @@ export default function ChatWindow(props: Props) {
         setDraft((current) => current || content);
         setError({ chatId, text: explainError(caught) });
       }
+    } finally {
+      setReply(null);
+    }
+  }
+
+  async function upload(file: File) {
+    if (isBusy) return;
+    let chatId = conversationId;
+    if (file.size > api.MAX_RESUME_BYTES) {
+      setError({ chatId, text: "That file is too large. The limit is 5 MB." });
+      return;
+    }
+    setError(null);
+    setReply({ chatId, text: "Uploading your resume..." });
+    try {
+      if (!chatId) {
+        chatId = await startChat("Uploading your resume...");
+      }
+      // The saved message is marked as being answered, so the check above shows its progress.
+      addMessages(chatId, [await api.uploadResume(chatId, file)]);
+      onSaved();
+    } catch (caught) {
+      setError({ chatId, text: explainError(caught) });
     } finally {
       setReply(null);
     }
@@ -228,7 +256,7 @@ export default function ChatWindow(props: Props) {
           <MessageList
             key={conversationId}
             messages={openChat?.messages ?? []}
-            replyText={isWaiting ? "" : openReply}
+            replyText={isWaiting ? (lastQuestion.progress ?? "") : openReply}
             error={openError || (canRetry ? "I couldn't reply. Your message is saved." : "")}
             onRetry={canRetry ? () => retry(lastQuestion.id) : undefined}
             hasOlder={openChat?.hasOlder ?? false}
@@ -241,7 +269,13 @@ export default function ChatWindow(props: Props) {
         )}
       </div>
 
-      <MessageForm draft={draft} isBusy={isBusy} onChange={setDraft} onSend={() => send(draft)} />
+      <MessageForm
+        draft={draft}
+        isBusy={isBusy}
+        onChange={setDraft}
+        onSend={() => send(draft)}
+        onAttach={upload}
+      />
     </>
   );
 }

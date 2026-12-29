@@ -4,6 +4,7 @@ const STAGE_NAMES: Record<string, string> = {
   planning: "Understanding",
   answer: "Answering",
   summary: "Summarising",
+  resume: "Reading resume",
 };
 
 type Props = { usage: StageUsage[]; isChatTotal?: boolean };
