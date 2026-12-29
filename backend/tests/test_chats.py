@@ -24,7 +24,7 @@ async def test_user_message_survives_a_failed_reply(signed_in, fake_gemini):
     client = await signed_in("asha@example.com")
     url = f"/api/conversations/{await start_chat(client)}/messages"
     response = await client.post(url, json={"content": "Hello"})
-    assert "event: error" in response.text
+    assert "Something went wrong" in response.text
     assert "AI is down" not in response.text
     assert [message["content"] for message in (await client.get(url)).json()] == ["Hello"]
 

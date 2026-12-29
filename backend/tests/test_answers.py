@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from google.genai import errors
 
-from app.chats import finish_replies
 from app.config import settings
 from app.history import MOST_MESSAGES_SENT
 from app.knowledge import INSTRUCTIONS, KNOWLEDGE_BASE, KnowledgeCache
+from app.replies import finish_replies
 from app.usage import Tokens, cost_in_usd
 
 FLASH_LITE = "gemini-3.5-flash-lite"
@@ -94,7 +94,7 @@ async def test_empty_reply_is_an_error(signed_in, fake_gemini):
     fake_gemini.reply = []
     client = await signed_in("asha@example.com")
     chat = await start_chat(client)
-    assert "event: error" in (await ask(client, chat, "Hello")).text
+    assert "Something went wrong" in (await ask(client, chat, "Hello")).text
     assert len((await client.get(f"{chat}/messages")).json()) == 1
 
 

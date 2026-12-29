@@ -13,12 +13,15 @@ export type Message = {
   role: "user" | "assistant";
   content: string;
   created_at: string;
-  // Only on user messages: what it cost to reply to them.
+  // These two only matter on user messages: whether it was answered, and what that cost.
+  reply_status: "replying" | "done" | "failed";
   usage: StageUsage[];
 };
 
-export type FinishedUsage = {
+export type Finished = {
   message_id: number;
+  // What went wrong, or null if every reply arrived.
+  failure: string | null;
   message_usage: StageUsage[];
   chat_usage: StageUsage[];
 };
@@ -26,12 +29,14 @@ export type FinishedUsage = {
 // Matches page_size in the backend. A full page means there may be more.
 export const PAGE_SIZE = 30;
 
-type StreamHandlers = {
+export type StreamHandlers = {
   onSaved: (message: Message) => void;
   onText: (text: string) => void;
   // Called once for each finished reply. One message can get two.
   onReply: (message: Message) => void;
-  onDone: (usage: FinishedUsage) => void;
+  // The reply being written failed, so its text should be removed.
+  onDiscard: () => void;
+  onDone: (finished: Finished) => void;
 };
 
 export class ApiError extends Error {
@@ -118,7 +123,7 @@ function handleEvent(block: string, handlers: StreamHandlers): boolean {
   const value = JSON.parse(data);
   if (name === "saved") handlers.onSaved(value);
   if (name === "text") handlers.onText(value.text);
-  if (name === "error") throw new ApiError(500, value.message);
+  if (name === "discard") handlers.onDiscard();
   if (name === "reply") handlers.onReply(value);
   if (name === "done") handlers.onDone(value);
   return name === "done";
@@ -130,7 +135,19 @@ export async function sendMessage(
   handlers: StreamHandlers,
 ): Promise<void> {
   const path = `/conversations/${conversationId}/messages`;
-  const response = await request(path, "POST", { content });
+  await readStream(await request(path, "POST", { content }), handlers);
+}
+
+export async function retryMessage(
+  conversationId: string,
+  messageId: number,
+  handlers: StreamHandlers,
+): Promise<void> {
+  const path = `/conversations/${conversationId}/messages/${messageId}/retry`;
+  await readStream(await request(path, "POST"), handlers);
+}
+
+async function readStream(response: Response, handlers: StreamHandlers): Promise<void> {
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   let finished = false;
@@ -145,6 +162,6 @@ export async function sendMessage(
     }
   }
   if (!finished) {
-    throw new ApiError(0, "The connection dropped. Your message is saved.");
+    throw new ApiError(0, "The connection dropped.");
   }
 }

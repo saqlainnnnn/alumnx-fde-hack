@@ -9,6 +9,8 @@ import MessageList from "@/components/MessageList";
 import UsageDetails from "@/components/UsageDetails";
 import * as api from "@/lib/api";
 
+const CHECK_REPLY_MS = 2500;
+
 type LoadedChat = {
   id: string;
   messages: api.Message[];
@@ -45,6 +47,12 @@ export default function ChatWindow(props: Props) {
   const openReply = reply?.chatId === conversationId ? reply.text : null;
   const openError = error?.chatId === conversationId ? error.text : "";
 
+  const lastQuestion = openChat?.messages.findLast((message) => message.role === "user");
+  const isWaiting = reply === null && lastQuestion?.reply_status === "replying";
+  const waitingChatId = isWaiting ? conversationId : null;
+  const isBusy = reply !== null || isWaiting;
+  const canRetry = !isBusy && lastQuestion?.reply_status === "failed";
+
   function addMessages(chatId: string, messages: api.Message[]) {
     setChat((current) => {
       if (current?.id !== chatId) return current;
@@ -52,14 +60,18 @@ export default function ChatWindow(props: Props) {
     });
   }
 
-  function addUsage(chatId: string, finished: api.FinishedUsage) {
+  function finishReply(chatId: string, finished: api.Finished) {
+    const reply_status = finished.failure ? ("failed" as const) : ("done" as const);
     setChat((current) => {
       if (current?.id !== chatId) return current;
       const messages = current.messages.map((message) =>
-        message.id === finished.message_id ? { ...message, usage: finished.message_usage } : message,
+        message.id === finished.message_id
+          ? { ...message, reply_status, usage: finished.message_usage }
+          : message,
       );
       return { ...current, messages, usage: finished.chat_usage };
     });
+    if (finished.failure) setError({ chatId, text: finished.failure });
   }
 
   useEffect(() => {
@@ -83,6 +95,25 @@ export default function ChatWindow(props: Props) {
     };
   }, [conversationId, explainError]);
 
+  // The server keeps writing after a reload or a dropped connection, so check for the reply.
+  useEffect(() => {
+    if (!waitingChatId) return;
+    const timer = setInterval(async () => {
+      try {
+        const messages = await api.listMessages(waitingChatId);
+        const usage = await api.getUsage(waitingChatId);
+        setChat((current) => {
+          if (current?.id !== waitingChatId) return current;
+          return { ...current, usage, messages: mergeMessages(current.messages, messages) };
+        });
+        setError(null);
+      } catch (caught) {
+        setError({ chatId: waitingChatId, text: explainError(caught) });
+      }
+    }, CHECK_REPLY_MS);
+    return () => clearInterval(timer);
+  }, [waitingChatId, explainError]);
+
   async function loadOlder() {
     if (!openChat) return;
     try {
@@ -95,12 +126,29 @@ export default function ChatWindow(props: Props) {
     }
   }
 
+  function handlersFor(chatId: string, onSaved: (message: api.Message) => void): api.StreamHandlers {
+    let replyText = "";
+    function showReply(text: string) {
+      replyText = text;
+      setReply({ chatId, text });
+    }
+    return {
+      onSaved,
+      onText: (part) => showReply(replyText + part),
+      onReply: (message) => {
+        addMessages(chatId, [message]);
+        showReply("");
+      },
+      onDiscard: () => showReply(""),
+      onDone: (finished) => finishReply(chatId, finished),
+    };
+  }
+
   async function send(text: string) {
     const content = text.trim();
-    if (!content || reply) return;
+    if (!content || isBusy) return;
     let chatId = conversationId;
     let isSaved = false;
-    let replyText = "";
     setDraft("");
     setError(null);
     setReply({ chatId, text: "" });
@@ -112,26 +160,37 @@ export default function ChatWindow(props: Props) {
         onCreated(chatId);
       }
       const savedChatId = chatId;
-      await api.sendMessage(savedChatId, content, {
-        onSaved: (message) => {
-          isSaved = true;
-          addMessages(savedChatId, [message]);
-          onSaved();
-        },
-        onText: (part) => {
-          replyText += part;
-          setReply({ chatId: savedChatId, text: replyText });
-        },
-        onReply: (message) => {
-          addMessages(savedChatId, [message]);
-          replyText = "";
-          setReply({ chatId: savedChatId, text: "" });
-        },
-        onDone: (finished) => addUsage(savedChatId, finished),
+      const handlers = handlersFor(savedChatId, (message) => {
+        isSaved = true;
+        addMessages(savedChatId, [message]);
+        onSaved();
       });
+      await api.sendMessage(savedChatId, content, handlers);
     } catch (caught) {
-      if (!isSaved) setDraft((current) => current || content);
-      setError({ chatId, text: explainError(caught) });
+      // A saved message is still being answered, so the check above takes over.
+      if (!isSaved) {
+        setDraft((current) => current || content);
+        setError({ chatId, text: explainError(caught) });
+      }
+    } finally {
+      setReply(null);
+    }
+  }
+
+  async function retry(messageId: number) {
+    if (!openChat || isBusy) return;
+    const chatId = openChat.id;
+    let hasStarted = false;
+    setError(null);
+    setReply({ chatId, text: "" });
+    try {
+      const handlers = handlersFor(chatId, (message) => {
+        hasStarted = true;
+        addMessages(chatId, [message]);
+      });
+      await api.retryMessage(chatId, messageId, handlers);
+    } catch (caught) {
+      if (!hasStarted) setError({ chatId, text: explainError(caught) });
     } finally {
       setReply(null);
     }
@@ -169,8 +228,9 @@ export default function ChatWindow(props: Props) {
           <MessageList
             key={conversationId}
             messages={openChat?.messages ?? []}
-            replyText={openReply}
-            error={openError}
+            replyText={isWaiting ? "" : openReply}
+            error={openError || (canRetry ? "I couldn't reply. Your message is saved." : "")}
+            onRetry={canRetry ? () => retry(lastQuestion.id) : undefined}
             hasOlder={openChat?.hasOlder ?? false}
             onLoadOlder={loadOlder}
           />
@@ -181,7 +241,7 @@ export default function ChatWindow(props: Props) {
         )}
       </div>
 
-      <MessageForm draft={draft} isBusy={reply !== null} onChange={setDraft} onSend={() => send(draft)} />
+      <MessageForm draft={draft} isBusy={isBusy} onChange={setDraft} onSend={() => send(draft)} />
     </>
   );
 }

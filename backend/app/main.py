@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 from app import auth, chats
 from app.auth import Pool
 from app.database import create_tables, open_pool
+from app.replies import finish_replies
 from app.worker import start_workers, stop_workers
 
 logging.basicConfig(level=logging.INFO)
@@ -22,7 +23,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await create_tables(app.state.pool)
     workers = start_workers(app.state.pool)
     yield
-    await chats.finish_replies()
+    await finish_replies()
     await stop_workers(workers)
     await app.state.pool.close()
 

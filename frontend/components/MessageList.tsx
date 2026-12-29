@@ -11,6 +11,7 @@ type Props = {
   messages: Message[];
   replyText: string | null;
   error: string;
+  onRetry?: () => void;
   hasOlder: boolean;
   onLoadOlder: () => void;
 };
@@ -22,7 +23,8 @@ function usageForReply(messages: Message[], index: number) {
   return messages.slice(0, index).findLast((message) => message.role === "user")?.usage;
 }
 
-export default function MessageList({ messages, replyText, error, hasOlder, onLoadOlder }: Props) {
+export default function MessageList(props: Props) {
+  const { messages, replyText, error, onRetry, hasOlder, onLoadOlder } = props;
   const area = useRef<HTMLElement>(null);
   const previous = useRef({ firstId: 0, lastId: 0, height: 0 });
   const firstId = messages[0]?.id ?? 0;
@@ -74,9 +76,14 @@ export default function MessageList({ messages, replyText, error, hasOlder, onLo
         })}
         {replyText !== null && <MessageBubble role="assistant" content={replyText || "Typing..."} />}
         {error && (
-          <p role="alert" className="self-center rounded-lg bg-red-50 px-3 py-2 text-red-800">
-            {error}
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 self-center rounded-lg bg-red-50 px-3 py-2 text-red-800">
+            <p role="alert">{error}</p>
+            {onRetry && (
+              <button onClick={onRetry} className="rounded-full bg-red-800 px-4 py-1.5 font-semibold text-white">
+                Retry
+              </button>
+            )}
+          </div>
         )}
       </div>
     </section>

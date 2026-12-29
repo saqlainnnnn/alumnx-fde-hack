@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -20,6 +22,11 @@ class Settings(BaseSettings):
     # Needs a paid Gemini key. Creating a cache fails on a free one.
     knowledge_cache_enabled: bool = False
     recent_message_count: int = 10
+
+    daily_message_limit: int = 30
+    daily_resume_limit: int = 5
+    # For the whole app. Reaching it stops all AI calls until midnight in India.
+    daily_spend_cap_usd: Decimal = Decimal(20)
 
     # How many background jobs run at once.
     worker_count: int = 2

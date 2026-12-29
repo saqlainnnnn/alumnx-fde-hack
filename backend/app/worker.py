@@ -6,6 +6,7 @@ import logging
 import asyncpg
 
 from app.config import settings
+from app.limits import spend_cap_reached
 from app.queue import (
     JOB_TIMEOUT_SECONDS,
     MAX_ATTEMPTS,
@@ -54,7 +55,9 @@ async def run_next_job(pool: asyncpg.Pool) -> bool:
 async def work(pool: asyncpg.Pool) -> None:
     while True:
         try:
-            found_job = await run_next_job(pool)
+            # Jobs wait in the queue while the budget is used up.
+            has_budget = not await spend_cap_reached(pool)
+            found_job = has_budget and await run_next_job(pool)
         except Exception:
             logger.exception("The worker could not reach the queue")
             found_job = False

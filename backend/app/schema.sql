@@ -39,6 +39,20 @@ CREATE INDEX IF NOT EXISTS messages_conversation ON messages (conversation_id, i
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS category TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS goals TEXT[] NOT NULL DEFAULT '{}';
 
+-- On user messages: whether it was answered. On replies: the tool that wrote it.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_status TEXT NOT NULL DEFAULT 'done'
+    CHECK (reply_status IN ('replying', 'done', 'failed'));
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_started_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS tool TEXT;
+
+CREATE TABLE IF NOT EXISTS daily_use (
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    day DATE NOT NULL,
+    messages INTEGER NOT NULL DEFAULT 0,
+    resumes INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, day)
+);
+
 -- A running summary of older messages, and the last message it covers.
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS summary TEXT NOT NULL DEFAULT '';
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS summary_until BIGINT NOT NULL DEFAULT 0;
@@ -90,3 +104,4 @@ ALTER TABLE conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE llm_calls ENABLE ROW LEVEL SECURITY;
 ALTER TABLE background_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE daily_use ENABLE ROW LEVEL SECURITY;
