@@ -4,7 +4,7 @@ A WhatsApp-style AI agent for [Alumnx AI Labs](https://alumnx.com). It answers q
 
 Built as a solo entry for the Alumnx AI FDE Talent Hunt.
 
-> **Status: in progress.** Sign-in, chat history and streamed answers from the Knowledge Base and job search by role or skill work locally. The rest of this README describes the plan. The live link and measured results will be added once they exist.
+> **Status: in progress.** Sign-in, chat history, streamed answers from the Knowledge Base, job search by role or skill, and reading a resume into a profile work locally. The rest of this README describes the plan. The live link and measured results will be added once they exist.
 
 ## What it will do
 

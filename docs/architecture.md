@@ -91,7 +91,7 @@ After the reply, the user can rate it. If a conversation has no rating after 10 
 | Postgres | All stored data, including the background job queue | Supabase |
 | Gemini API | Planning, answers, resume reading, ranking, summaries, sentiment | Google |
 
-The database has nine tables: `users`, `sessions`, `conversations`, `messages`, `resumes`, `background_jobs`, `llm_calls`, `feedback` and `ai_sentiment`.
+The database has 11 tables: `users`, `sessions`, `conversations`, `messages`, `daily_use`, `resume_uploads`, `resumes`, `background_jobs`, `llm_calls`, `feedback` and `ai_sentiment`.
 
 ## Key decisions
 
@@ -107,6 +107,7 @@ The database has nine tables: `users`, `sessions`, `conversations`, `messages`, 
 ## Safety and limits
 
 - API keys and the MCP link stay in environment variables. Keys, the link and resume text are never logged.
+- An uploaded file is opened in a separate process with memory and time limits and no access to our keys, so a hostile file can't harm the server.
 - The uploaded file is deleted once its text is extracted. The text and profile are deleted after 30 days, or whenever the user asks.
 - Users see only their own data. Admins can read chats, but resume summaries and job-match reasons are hidden.
 - Resume and job text is treated as data, never as instructions.
