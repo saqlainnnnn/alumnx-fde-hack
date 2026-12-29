@@ -106,7 +106,11 @@ export default function ChatWindow(props: Props) {
           replyText += part;
           setReply({ chatId: savedChatId, text: replyText });
         },
-        onDone: (message) => addMessages(savedChatId, [message]),
+        onReply: (message) => {
+          addMessages(savedChatId, [message]);
+          replyText = "";
+          setReply({ chatId: savedChatId, text: "" });
+        },
       });
     } catch (caught) {
       if (!isSaved) setDraft((current) => current || content);

@@ -13,7 +13,8 @@ export const PAGE_SIZE = 30;
 type StreamHandlers = {
   onSaved: (message: Message) => void;
   onText: (text: string) => void;
-  onDone: (message: Message) => void;
+  // Called once for each finished reply. One message can get two.
+  onReply: (message: Message) => void;
 };
 
 export class ApiError extends Error {
@@ -96,11 +97,8 @@ function handleEvent(block: string, handlers: StreamHandlers): boolean {
   if (name === "saved") handlers.onSaved(value);
   if (name === "text") handlers.onText(value.text);
   if (name === "error") throw new ApiError(500, value.message);
-  if (name === "done") {
-    handlers.onDone(value);
-    return true;
-  }
-  return false;
+  if (name === "reply") handlers.onReply(value);
+  return name === "done";
 }
 
 export async function sendMessage(

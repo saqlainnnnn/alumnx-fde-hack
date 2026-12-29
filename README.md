@@ -58,6 +58,13 @@ cd backend
 uv run pytest
 ```
 
+To check the planner with real Gemini calls (about 2.5 minutes, paced for a free key):
+
+```bash
+cd backend
+uv run python -m evals.run_planner
+```
+
 ## Main technical decisions
 
 - **No vector database.** The whole Knowledge Base fits in the prompt, so searching it in pieces could only lose information. If it grew to hundreds of pages, RAG with pgvector would make sense.

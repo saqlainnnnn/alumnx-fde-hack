@@ -23,7 +23,7 @@ async def ask(client, chat: str, question: str):
 
 
 def sent_texts(request) -> list[tuple[str, str]]:
-    return [(turn.role, turn.parts[-1].text) for turn in request["contents"]]
+    return [(turn.role, turn.parts[0].text) for turn in request["contents"]]
 
 
 def test_bundled_knowledge_base_matches_the_docs_copy():
@@ -44,7 +44,8 @@ async def test_answer_gets_the_rules_the_date_and_earlier_messages(signed_in, fa
     await ask(client, chat, "And with placement support?")
     request = fake_gemini.requests[-1]
     assert request["config"].system_instruction == INSTRUCTIONS
-    assert "today is" in request["contents"][-1].parts[0].text
+    note = request["contents"][-1].parts[-1].text
+    assert "today is" in note
     assert sent_texts(request) == [
         ("user", "What does it cost?"),
         ("model", "The Standard plan costs ₹20,060."),
@@ -67,14 +68,14 @@ async def test_usage_is_saved_and_outlives_the_chat(signed_in, running_app):
     chat = await start_chat(client)
     await ask(client, chat, "What does it cost?")
     pool = running_app.state.pool
-    row = await pool.fetchrow("SELECT * FROM llm_calls")
+    row = await pool.fetchrow("SELECT * FROM llm_calls WHERE stage = 'answer'")
     assert (row["stage"], row["model"]) == ("answer", FLASH_LITE)
     assert (row["input_tokens"], row["cached_tokens"], row["output_tokens"]) == (8000, 7000, 200)
     assert row["cost_usd"] == Decimal("0.00101")
     assert row["conversation_id"] is not None and row["message_id"] is not None
 
     await client.delete(chat)
-    row = await pool.fetchrow("SELECT * FROM llm_calls")
+    row = await pool.fetchrow("SELECT * FROM llm_calls WHERE stage = 'answer'")
     assert row["conversation_id"] is None and row["message_id"] is None
     assert row["cost_usd"] == Decimal("0.00101")
 
@@ -83,7 +84,8 @@ async def test_failed_call_still_saves_its_usage(signed_in, running_app, fake_ge
     fake_gemini.error = RuntimeError("connection lost")
     client = await signed_in("asha@example.com")
     await ask(client, await start_chat(client), "What does it cost?")
-    assert await running_app.state.pool.fetchval("SELECT count(*) FROM llm_calls") == 1
+    stages = await running_app.state.pool.fetch("SELECT stage FROM llm_calls ORDER BY id")
+    assert [row["stage"] for row in stages] == ["planning", "answer"]
 
 
 async def test_empty_reply_is_an_error(signed_in, fake_gemini):

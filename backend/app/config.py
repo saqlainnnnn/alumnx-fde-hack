@@ -16,6 +16,7 @@ class Settings(BaseSettings):
 
     gemini_api_key: SecretStr
     gemini_timeout_seconds: int = 30
+    planning_timeout_seconds: float = 6
     # Needs a paid Gemini key. Creating a cache fails on a free one.
     knowledge_cache_enabled: bool = False
     recent_message_count: int = 10

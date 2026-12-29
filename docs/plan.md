@@ -10,9 +10,9 @@ Last updated: 29 December 2026.
 | 1 | Live skeleton | - | Built, not deployed |
 | | **Phase 2: Chat (30-31 Dec)** | | |
 | 2 | Knowledge Base answers | 1 | Built, caching needs a test with a paid key |
-| 3 | Planner | 2 | **Next** |
+| 3 | Planner | 2 | Built |
 | 4 | Chat list and history | 2 | Built |
-| 5 | Background queue and long chats | 2 | To do |
+| 5 | Background queue and long chats | 2 | **Next** |
 | 6 | Token and cost display | 3 | To do |
 | 7 | Limits and failures | 3 | To do |
 | | **Phase 3: Resume to jobs (31 Dec-1 Jan)** | | |

@@ -11,9 +11,10 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, StringConstraints
 
-from app.answers import stream_answer
 from app.auth import CurrentUser, Pool
 from app.config import settings
+from app.planner import Plan, Tool, make_plan
+from app.tools import run_tool
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/conversations")
@@ -152,17 +153,35 @@ def stream_event(name: str, data: dict) -> str:
     return f"event: {name}\ndata: {json.dumps(data)}\n\n"
 
 
-async def write_reply(
-    pool: asyncpg.Pool, conversation_id: UUID, message_id: int, events: asyncio.Queue
+async def write_one_reply(
+    tool: Tool,
+    plan: Plan,
+    pool: asyncpg.Pool,
+    conversation_id: UUID,
+    message_id: int,
+    events: asyncio.Queue,
 ) -> None:
-    """Creates and saves the reply. Puts stream events on the queue, then None at the end."""
+    parts = []
+    async for text in run_tool(tool, plan, pool, conversation_id, message_id):
+        parts.append(text)
+        events.put_nowait(stream_event("text", {"text": text}))
+    reply = await save_message(pool, conversation_id, "assistant", "".join(parts).strip())
+    events.put_nowait(stream_event("reply", reply.model_dump(mode="json")))
+
+
+async def write_replies(
+    pool: asyncpg.Pool,
+    user_id: UUID,
+    conversation_id: UUID,
+    message_id: int,
+    events: asyncio.Queue,
+) -> None:
+    """Plans, then saves one reply per tool. Puts stream events on the queue, then None."""
     try:
-        parts = []
-        async for text in stream_answer(pool, conversation_id, message_id):
-            parts.append(text)
-            events.put_nowait(stream_event("text", {"text": text}))
-        reply = await save_message(pool, conversation_id, "assistant", "".join(parts).strip())
-        events.put_nowait(stream_event("done", reply.model_dump(mode="json")))
+        plan = await make_plan(pool, user_id, conversation_id, message_id)
+        for tool in plan.tools:
+            await write_one_reply(tool, plan, pool, conversation_id, message_id, events)
+        events.put_nowait(stream_event("done", {}))
     except Exception:
         logger.exception("Reply failed for message %s", message_id)
         events.put_nowait(stream_event("error", {"message": REPLY_FAILED}))
@@ -190,7 +209,9 @@ async def send_message(
     user_message = await save_message(pool, conversation_id, "user", new_message.content)
     events = asyncio.Queue()
     # A separate task, so the reply is still saved if the user closes the page.
-    task = asyncio.create_task(write_reply(pool, conversation_id, user_message.id, events))
+    task = asyncio.create_task(
+        write_replies(pool, user.id, conversation_id, user_message.id, events)
+    )
     reply_tasks.add(task)
     task.add_done_callback(reply_tasks.discard)
     return StreamingResponse(

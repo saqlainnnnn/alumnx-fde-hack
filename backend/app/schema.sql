@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS messages_conversation ON messages (conversation_id, id DESC);
 
+-- Added by the planner. Category stays empty if planning failed.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS category TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS goals TEXT[] NOT NULL DEFAULT '{}';
+
 -- One row per AI call. Deleting a chat clears the links, which leaves an anonymous record.
 CREATE TABLE IF NOT EXISTS llm_calls (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

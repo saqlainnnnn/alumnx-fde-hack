@@ -1,3 +1,4 @@
+import json
 import os
 
 # Set before the app is imported, so tests never touch a real database.
@@ -27,12 +28,34 @@ class FakeGemini:
         self.error = None
         self.cache_error = None
         self.requests = []
+        self.plan = json.dumps(
+            {
+                "tools": ["answer_from_kb"],
+                "question_without_jobs": None,
+                "category": "fees_plans",
+                "goals": None,
+            }
+        )
+        self.plan_error = None
+        self.plan_requests = []
         self.cache_requests = 0
         self.wait_for = None
 
     async def generate_content_stream(self, model, contents, config):
         self.requests.append({"model": model, "contents": contents, "config": config})
         return self.chunks()
+
+    async def generate_content(self, model, contents, config):
+        self.plan_requests.append({"model": model, "contents": contents, "config": config})
+        if self.plan_error:
+            raise self.plan_error
+        content = types.Content(role="model", parts=[types.Part(text=self.plan)])
+        usage = types.GenerateContentResponseUsageMetadata(
+            prompt_token_count=700, candidates_token_count=30
+        )
+        return types.GenerateContentResponse(
+            candidates=[types.Candidate(content=content)], usage_metadata=usage
+        )
 
     async def chunks(self):
         if self.wait_for:
