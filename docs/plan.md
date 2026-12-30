@@ -9,7 +9,7 @@ Last updated: 29 December 2026.
 | | **Phase 1: Skeleton (29-30 Dec)** | | |
 | 1 | Live skeleton | - | Built, not deployed |
 | | **Phase 2: Chat (30-31 Dec)** | | |
-| 2 | Knowledge Base answers | 1 | Built, caching needs a test with a paid key |
+| 2 | Knowledge Base answers | 1 | Built |
 | 3 | Planner | 2 | Built |
 | 4 | Chat list and history | 2 | Built |
 | 5 | Background queue and long chats | 2 | Built |
@@ -18,8 +18,9 @@ Last updated: 29 December 2026.
 | | **Phase 3: Resume to jobs (31 Dec-1 Jan)** | | |
 | 8 | Job search without a resume | 3 | Built |
 | 9 | Resume to profile | 3, 5 | Built |
-| 10 | Ranked job matches | 8, 9 | **Next** |
-| 10a | Switch to Gemini 3.1 Flash-Lite & section-based KB retrieval | 3 | To do |
+| 10 | Ranked job matches | 8, 9 | In progress |
+| 20 | Switch all stages to Gemini 3.1 Flash-Lite | - | **Next** |
+| 21 | Section-based Knowledge Base retrieval | 3 | **Next** |
 | 11 | Memory and resume controls | 9 | To do |
 | 12 | Mixed requests | 10, 11 | To do |
 | | **Phase 4: Dashboard (1-2 Jan)** | | |
@@ -27,7 +28,7 @@ Last updated: 29 December 2026.
 | 14 | Dashboard | 3, 13 | To do |
 | 15 | Conversation details | 10, 14 | To do |
 | | **Phase 5: Test and submit (2-3 Jan)** | | |
-| 16 | Answer eval | 3 | To do |
+| 16 | Answer eval | 3, 20, 21 | To do |
 | 17 | Load test | 7, 10, 13 | To do |
 | 18 | Full live test | 4, 6, 11, 12, 15, 16, 17 | To do |
 | 19 | Submission pack | 18 | To do |
