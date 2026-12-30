@@ -16,12 +16,12 @@ flowchart TD
     API --> P
 
     subgraph AGENT[" "]
-        P["ALUMNX AGENT: Planner (Gemini)<br/>picks one or more tools, labels the question type"]
-        T1["Tool 1: answer_from_kb<br/>Gemini + full Knowledge Base,<br/>profile, summary, last 10 messages"]
-        T2["Tool 2: read_resume<br/>Gemini extracts skills, experience,<br/>qualifications; file is then deleted"]
+        P["ALUMNX AGENT: Planner (Gemini 3.1 Flash-Lite)<br/>picks tools, question category, and 1–3 KB sections"]
+        T1["Tool 1: answer_from_kb (Gemini 3.1 Flash-Lite)<br/>only the selected KB sections (~1.5k tokens),<br/>profile, summary, last 10 messages"]
+        T2["Tool 2: read_resume (Gemini 3.1 Flash-Lite)<br/>extracts skills, experience,<br/>qualifications; file is then deleted"]
         T3["Tool 3: search_jobs<br/>allowlist: 2 search tools only"]
-        T4["Tool 4: rank_jobs<br/>remove duplicates and clear mismatches,<br/>then Gemini scores against the resume"]
-        P -->|"Alumnx question"| T1
+        T4["Tool 4: rank_jobs (Gemini 3.1 Flash-Lite)<br/>remove duplicates and clear mismatches,<br/>then score against the resume"]
+        P -->|"Alumnx question + section IDs"| T1
         P -->|"resume uploaded"| T2
         P -->|"wants jobs"| T3
         T2 --> T3
@@ -62,7 +62,7 @@ flowchart TD
 
 ## How a message is handled
 
-Every message is saved before any AI call, so a failure never loses it. Then the planner, one small Gemini call, returns a short list of tools to run. It also labels the question type and notes any goals the user states.
+Every message is saved before any AI call, so a failure never loses it. Then the planner, one small Gemini 3.1 Flash-Lite call, returns a short list of tools to run, selects 1–3 relevant Knowledge Base sections (or none for greetings/out-of-scope messages), labels the question type, and notes any goals the user states.
 
 - **Alumnx question:** the answer streams into the chat straight away.
 - **Resume upload:** a background worker extracts the text, builds the profile, deletes the file, searches the portal and ranks the jobs. The chat shows progress at each step.
@@ -75,10 +75,10 @@ After the reply, the user can rate it. If a conversation has no rating after 10 
 
 | Tool | What it does | Uses |
 | --- | --- | --- |
-| `answer_from_kb` | Answers Alumnx questions, or says the answer is not there | Gemini, Knowledge Base |
-| `read_resume` | Turns a PDF or DOCX into skills, experience and qualifications | Text extraction, Gemini |
+| `answer_from_kb` | Answers Alumnx questions from the selected KB sections, or says the answer is not there | Gemini 3.1 Flash-Lite, KB sections |
+| `read_resume` | Turns a PDF or DOCX into skills, experience and qualifications | Text extraction, Gemini 3.1 Flash-Lite |
 | `search_jobs` | Runs the portal's resume search plus up to 3 keyword searches | Alumnx Jobs MCP server |
-| `rank_jobs` | Merges results, drops clear mismatches, scores the rest and gives a one-line reason | Python, Gemini |
+| `rank_jobs` | Merges results, drops clear mismatches, scores the rest and gives a one-line reason | Python, Gemini 3.1 Flash-Lite |
 
 `post_job` is never called. The code allows only the two search tools, and a test enforces it.
 
@@ -96,9 +96,8 @@ The database has 11 tables: `users`, `sessions`, `conversations`, `messages`, `d
 ## Key decisions
 
 - **A planner, not a free-running agent.** Gemini chooses the tools and our code runs them. It handles mixed requests, and stays predictable, cheap and easy to test.
-- **Whole Knowledge Base in the prompt, no vector database.** It is 7,114 tokens (measured), so it fits easily and there are no retrieval misses. This would change if the document grew many times larger.
-- **Knowledge Base is cached.** It comes first in the prompt and stays identical, so cached input costs $0.03 per 1M tokens instead of $0.30. Storage costs $1 per 1M tokens per hour, so caching pays for itself from about 4 messages an hour (*estimate*).
-- **Gemini 3.5 Flash-Lite by default.** It costs $0.30 per 1M input tokens and $2.50 per 1M output tokens. The model is set per stage in config, so only stages that do badly in the evaluation move to a stronger one.
+- **Section-based KB retrieval, no vector database.** The Knowledge Base (7,114 tokens) is split along its 9 natural numbered sections/subsections (167 to 1,740 tokens each) so tables like fees, GST, and schedules are never cut in half. The planner sees a ~120-token section index and picks 1–3 relevant sections (0 for greetings/out-of-scope), cutting KB input from ~7.1k tokens to ~1,500 tokens on a typical query without needing embeddings, a vector DB, or paid prompt-cache storage. If the KB later grows to hundreds of pages or multiple documents, `pgvector` can be enabled in the same Postgres database.
+- **Gemini 3.1 Flash-Lite across all stages by default.** It costs $0.25 per 1M input tokens and $1.50 per 1M output tokens (40% cheaper on output than 3.5 Flash-Lite, with the same 1M context window). The model is configured per stage in `models.toml`, so only a stage that fails our answer/ranking eval would move to a stronger model.
 - **The model never writes a job link.** It returns job IDs, scores and reasons. The backend rejects any ID the portal did not return, then adds the real title and link.
 - **Memory stays small.** Each answer gets the user's profile, a running summary and the last 10 messages, not the full history.
 - **The worker runs inside the API process.** This fits free hosting. Its queue is in Postgres, so unfinished work resumes after a restart. The worker can later move to its own process.
@@ -118,7 +117,7 @@ The database has 11 tables: `users`, `sessions`, `conversations`, `messages`, `d
 
 The target is 500 daily users sending about 10 messages each, with 50 chatting at once.
 
-*Estimate:* about $13 a day in Gemini costs at that volume. This assumes the default model, a cached Knowledge Base, about 1,500 uncached input tokens and 400 output tokens per answer, and 100 resumes a day. Measured numbers will replace it after testing.
+*Estimate:* about **$0.0014 (~₹0.12) per KB query** (~600 input + ~80 output tokens for planning, and ~2,200 input + ~350 output tokens for the answer). At 500 daily users × 10 messages + 100 resumes/day, total Gemini cost is roughly **$8 a day** (*estimate*). Measured numbers will replace this after testing.
 
 ## Still to confirm
 

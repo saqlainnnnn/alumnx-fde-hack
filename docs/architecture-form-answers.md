@@ -7,8 +7,8 @@ Alumnx Agent is a WhatsApp-style web chat for engineers with two questions: "Whi
 ## Architecture
 
 1. The user sends a message or resume in the Next.js chat. The FastAPI backend saves it first, so it is never lost.
-2. A planner (one small Gemini call) picks one or more tools and labels the question type. One message can ask about programs and jobs together.
-3. Alumnx question -> answer_from_kb: Gemini answers with the full Knowledge Base in its prompt, and the reply streams into the chat. The document is small enough that no vector database is needed.
+2. A planner (one small Gemini 3.1 Flash-Lite call) picks one or more tools, selects the 1–3 relevant Knowledge Base sections from a 9-section index, and labels the question type. One message can ask about programs and jobs together.
+3. Alumnx question -> answer_from_kb: Gemini 3.1 Flash-Lite answers using only the selected Knowledge Base sections (~1,500 tokens instead of the full 7,114-token document), and the reply streams into the chat. Because the KB has 9 structured sections, planner-based section routing avoids embeddings and a vector database while keeping tables intact.
 4. Resume -> read_resume -> search_jobs -> rank_jobs: a background worker extracts the profile, calls both Alumnx MCP search tools, removes duplicates and clear mismatches, then scores the remaining jobs against the resume. The chat shows progress.
 5. Job request without a resume -> search_jobs: keyword results, marked as not personalised.
 6. The model returns only job IDs, scores and reasons. The backend adds the title and link from the portal, so jobs and links cannot be invented.
@@ -20,7 +20,7 @@ If the jobs portal is down, chat keeps working and the user is told job search i
 
 ## Your tools
 
-- Gemini API (Gemini 3.5 Flash-Lite by default): planning, answers, resume reading, job ranking, chat summaries, sentiment
+- Gemini API (Gemini 3.1 Flash-Lite across all stages by default, configurable per stage): planning, answers, resume reading, job ranking, chat summaries, sentiment
 - Alumnx Jobs MCP server: search_jobs_by_keyword and search_jobs_by_resume only. post_job is blocked in code.
 - Agent tools: answer_from_kb, read_resume, search_jobs, rank_jobs
 - Next.js, TypeScript and Tailwind on Vercel: chat and dashboard

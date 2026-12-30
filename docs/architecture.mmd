@@ -5,12 +5,12 @@ flowchart TD
     API --> P
 
     subgraph AGENT[" "]
-        P["ALUMNX AGENT: Planner (Gemini)<br/>picks one or more tools, labels the question type"]
-        T1["Tool 1: answer_from_kb<br/>Gemini + full Knowledge Base,<br/>profile, summary, last 10 messages"]
-        T2["Tool 2: read_resume<br/>Gemini extracts skills, experience,<br/>qualifications; file is then deleted"]
+        P["ALUMNX AGENT: Planner (Gemini 3.1 Flash-Lite)<br/>picks tools, question category, and 1–3 KB sections"]
+        T1["Tool 1: answer_from_kb (Gemini 3.1 Flash-Lite)<br/>only the selected KB sections (~1.5k tokens),<br/>profile, summary, last 10 messages"]
+        T2["Tool 2: read_resume (Gemini 3.1 Flash-Lite)<br/>extracts skills, experience,<br/>qualifications; file is then deleted"]
         T3["Tool 3: search_jobs<br/>allowlist: 2 search tools only"]
-        T4["Tool 4: rank_jobs<br/>remove duplicates and clear mismatches,<br/>then Gemini scores against the resume"]
-        P -->|"Alumnx question"| T1
+        T4["Tool 4: rank_jobs (Gemini 3.1 Flash-Lite)<br/>remove duplicates and clear mismatches,<br/>then score against the resume"]
+        P -->|"Alumnx question + section IDs"| T1
         P -->|"resume uploaded"| T2
         P -->|"wants jobs"| T3
         T2 --> T3

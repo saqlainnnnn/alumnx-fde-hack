@@ -19,6 +19,7 @@ Last updated: 29 December 2026.
 | 8 | Job search without a resume | 3 | Built |
 | 9 | Resume to profile | 3, 5 | Built |
 | 10 | Ranked job matches | 8, 9 | **Next** |
+| 10a | Switch to Gemini 3.1 Flash-Lite & section-based KB retrieval | 3 | To do |
 | 11 | Memory and resume controls | 9 | To do |
 | 12 | Mixed requests | 10, 11 | To do |
 | | **Phase 4: Dashboard (1-2 Jan)** | | |

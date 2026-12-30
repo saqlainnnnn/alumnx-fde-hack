@@ -67,7 +67,7 @@ uv run python -m evals.run_planner
 
 ## Main technical decisions
 
-- **No vector database.** The whole Knowledge Base fits in the prompt, so searching it in pieces could only lose information. If it grew to hundreds of pages, RAG with pgvector would make sense.
+- **Section-based retrieval, no vector database.** The 7,114-token Knowledge Base is split along its 9 natural sections so tables stay intact. The planner picks 1–3 relevant sections per query (~1,500 tokens instead of the full document), avoiding embeddings and a separate vector DB. If it grew to hundreds of pages, `pgvector` in Postgres would make sense.
 - **A planner instead of a free-running agent.** Gemini chooses the tools and our code runs them. This handles mixed requests while staying predictable and easy to test.
 - **One Postgres for everything.** Chats, analytics and the job queue share one database, so there is no second service to run.
 - **The model never writes job links.** It returns job IDs, and the backend adds the title and link from the portal. IDs the portal did not return are rejected.
