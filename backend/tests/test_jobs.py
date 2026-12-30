@@ -1,8 +1,6 @@
 import asyncio
 import json
 import logging
-from contextlib import asynccontextmanager
-from types import SimpleNamespace
 
 import pytest
 from pydantic import SecretStr
@@ -23,37 +21,6 @@ def listing(title, link, mode="office", location="Pune, India", experience="2+ y
         f"   Mode: {mode} | Location: {location} | Experience: {experience}\n"
         f"   Apply: https://alumnx.com/jobs/{link}"
     )
-
-
-class FakePortal:
-    """Stands in for a connected MCP session and remembers what it was asked."""
-
-    def __init__(self):
-        self.jobs = {}
-        self.calls = []
-        self.is_error = False
-
-    async def call_tool(self, name, arguments):
-        self.calls.append((name, arguments["keyword"]))
-        keyword = arguments["keyword"]
-        text = f'No active jobs found matching "{keyword}".'
-        if keyword in self.jobs:
-            text = f'Here are jobs matching "{keyword}":\n\n' + "\n\n".join(self.jobs[keyword])
-        content = [SimpleNamespace(type="text", text=text)]
-        return SimpleNamespace(is_error=self.is_error, content=content)
-
-
-@pytest.fixture
-def portal(monkeypatch):
-    fake = FakePortal()
-
-    @asynccontextmanager
-    async def open_session():
-        yield fake
-
-    monkeypatch.setattr(settings, "alumnx_mcp_url", SecretStr("https://portal.test/mcp"))
-    monkeypatch.setattr(jobs_portal, "open_session", open_session)
-    return fake
 
 
 def search(*keywords, location=None, years=None) -> JobSearch:

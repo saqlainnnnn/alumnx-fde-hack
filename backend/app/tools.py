@@ -7,7 +7,10 @@ import asyncpg
 
 from app.answers import stream_answer
 from app.jobs import find_jobs
+from app.matches import match_jobs
 from app.planner import Plan, Tool
+from app.resumes import saved_resume
+from app.usage import Call
 
 
 async def run_tool(
@@ -19,4 +22,9 @@ async def run_tool(
         ):
             yield text
     if tool == Tool.FIND_JOBS:
-        yield await find_jobs(plan.job_search)
+        resume = await saved_resume(pool, conversation_id)
+        if resume:
+            call = Call(stage="ranking", conversation_id=conversation_id, message_id=message_id)
+            yield await match_jobs(pool, call, resume, plan.job_search)
+        else:
+            yield await find_jobs(plan.job_search)

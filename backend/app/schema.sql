@@ -71,6 +71,10 @@ CREATE TABLE IF NOT EXISTS background_jobs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- The message this job will reply to, if any.
+ALTER TABLE background_jobs ADD COLUMN IF NOT EXISTS message_id BIGINT
+    REFERENCES messages (id) ON DELETE CASCADE;
+
 CREATE INDEX IF NOT EXISTS background_jobs_waiting
     ON background_jobs (run_at) WHERE status IN ('queued', 'running');
 -- The same work is never queued twice for one chat.
@@ -97,6 +101,9 @@ CREATE TABLE IF NOT EXISTS resumes (
     profile JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Resumes read before job titles were added to the profile.
+UPDATE resumes SET profile = profile || '{"job_titles": []}' WHERE NOT profile ? 'job_titles';
 
 -- One row per AI call. Deleting a chat clears the links, which leaves an anonymous record.
 CREATE TABLE IF NOT EXISTS llm_calls (

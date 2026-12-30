@@ -1,6 +1,7 @@
 """Finds jobs for users who have no resume, and writes the reply."""
 
 import re
+from dataclasses import replace
 from itertools import chain, zip_longest
 
 from app.jobs_portal import Job, PortalError, search_by_keywords
@@ -32,7 +33,10 @@ ASK_FOR_ROLE = (
     "Which role or skill should I search for? For example, "
     '"Python jobs in Bengaluru" or "data analyst jobs for freshers".'
 )
-NOT_PERSONALISED = "These are general search results, not matched to your skills or experience."
+NOT_PERSONALISED = (
+    "These are general search results, not matched to your skills or experience. "
+    "Attach your resume with the paperclip button to get jobs that fit you."
+)
 
 
 def search_terms(search: JobSearch) -> list[str]:
@@ -49,12 +53,23 @@ def shorten(terms: list[str]) -> list[str]:
     return [GENERAL_ENDING.sub("", term) for term in terms]
 
 
+def combine(first: Job, second: Job) -> Job:
+    """The two kinds of search give different details about the same job."""
+    return replace(
+        first,
+        mode=first.mode or second.mode,
+        company=first.company or second.company,
+        skills=first.skills or second.skills,
+    )
+
+
 def merge(results: list[list[Job]]) -> list[Job]:
     """Takes one job from each search in turn, and keeps each job once."""
     jobs = {}
     for job in chain.from_iterable(zip_longest(*results)):
         if job:
-            jobs.setdefault(job.link, job)
+            known = jobs.get(job.link)
+            jobs[job.link] = combine(known, job) if known else job
     return list(jobs.values())
 
 
@@ -122,19 +137,22 @@ def write_location(job: Job) -> str:
 
 def write_place(job: Job) -> str:
     location = write_location(job)
-    if location.lower().startswith(job.mode.lower()):
+    if not job.mode or location.lower().startswith(job.mode.lower()):
         return location
     return f"{job.mode.capitalize()}, {location}"
 
 
-def write_job(number: int, job: Job, terms: list[str]) -> str:
+def explain(job: Job, terms: list[str]) -> str:
     term = matching_term(job, terms)
     if term:
-        reason = f'the title matches "{term}"'
-    else:
-        reason = f"it came up in a search for {' or '.join(terms)}"
+        return f'the title matches "{term}"'
+    return f"it came up in a search for {' or '.join(terms)}"
+
+
+def write_job(number: int, job: Job, reason: str) -> str:
+    company = f" at {job.company}" if job.company else ""
     return (
-        f"{number}. {job.title}\n"
+        f"{number}. {job.title}{company}\n"
         f"{write_place(job)}. Experience: {job.experience}\n"
         f"Why: {reason}\n"
         f"{job.link}"
@@ -162,7 +180,9 @@ def write_reply(search: JobSearch, terms: list[str], jobs: list[Job]) -> str:
     else:
         opening = f"No opening fits all of this: {wanted}. These are the closest I found."
     shown = rank(fitting or jobs, terms, years)[:MOST_JOBS_SHOWN]
-    entries = [write_job(number, job, terms) for number, job in enumerate(shown, start=1)]
+    entries = [
+        write_job(number, job, explain(job, terms)) for number, job in enumerate(shown, start=1)
+    ]
     return "\n\n".join([opening, *entries, NOT_PERSONALISED])
 
 

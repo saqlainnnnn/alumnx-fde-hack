@@ -8,6 +8,7 @@ from docx import Document
 
 from app import resume_files
 from app.config import settings
+from app.jobs import UNAVAILABLE
 from app.resume_files import UnreadableFileError, extract_text
 from app.resumes import FINDING_SKILLS, GAVE_UP, NO_TEXT, NOT_A_RESUME, READING_FILE
 from app.worker import run_next_job
@@ -54,6 +55,7 @@ def profile(**changes) -> str:
         "experience": ["Backend Developer at Example Labs (2023 to now)"],
         "qualifications": ["B.Tech in Computer Science, 2023"],
         "location": "Hyderabad",
+        "job_titles": ["backend developer"],
     }
     return json.dumps(details | changes)
 
@@ -93,7 +95,8 @@ async def test_pdf_becomes_a_summary_and_the_file_is_deleted(signed_in, pool, fa
 
     fake_gemini.plan = profile()
     await run_all_jobs(pool)
-    message, reply = await read(client, chat)
+    message, reply, jobs = await read(client, chat)
+    assert jobs["content"] == UNAVAILABLE
     assert (message["reply_status"], message["progress"]) == ("done", None)
     assert [stage["stage"] for stage in message["usage"]] == ["resume"]
     assert "Skills: Python, FastAPI\n" in reply["content"]

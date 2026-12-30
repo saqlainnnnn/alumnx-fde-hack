@@ -1,5 +1,7 @@
 import json
 import os
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
 
 # Set before the app is imported, so tests never touch a real database.
 TEST_DATABASE = "postgresql://postgres:local@127.0.0.1:5544/alumnx_test"
@@ -17,8 +19,10 @@ import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 from google.genai import types  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
+from pydantic import SecretStr  # noqa: E402
 
-from app import gemini, knowledge  # noqa: E402
+from app import gemini, jobs_portal, knowledge  # noqa: E402
+from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 
 
@@ -41,6 +45,8 @@ class FakeGemini:
                 "goals": None,
             }
         )
+        # What the job ranking returns. Plans and resume profiles both come from `plan`.
+        self.ranking = json.dumps({"matches": []})
         self.plan_error = None
         self.plan_requests = []
         self.cache_requests = 0
@@ -54,7 +60,9 @@ class FakeGemini:
         self.plan_requests.append({"model": model, "contents": contents, "config": config})
         if self.plan_error:
             raise self.plan_error
-        content = types.Content(role="model", parts=[types.Part(text=self.plan)])
+        is_ranking = "You match a candidate" in config.system_instruction
+        text = self.ranking if is_ranking else self.plan
+        content = types.Content(role="model", parts=[types.Part(text=text)])
         usage = types.GenerateContentResponseUsageMetadata(
             prompt_token_count=700, candidates_token_count=30
         )
@@ -90,6 +98,44 @@ def fake_gemini(monkeypatch):
     fake = FakeGemini()
     monkeypatch.setattr(gemini, "get_client", lambda: fake)
     monkeypatch.setattr(knowledge, "get_client", lambda: fake)
+    return fake
+
+
+class FakePortal:
+    """Stands in for a connected MCP session and remembers what it was asked."""
+
+    def __init__(self):
+        # Listings by keyword, and for the resume search.
+        self.jobs = {}
+        self.resume_jobs = []
+        self.calls = []
+        self.is_error = False
+
+    async def call_tool(self, name, arguments):
+        if name == "search_jobs_by_resume":
+            wanted = arguments["resumeText"]
+            found = self.resume_jobs
+        else:
+            wanted = arguments["keyword"]
+            found = self.jobs.get(wanted, [])
+        self.calls.append((name, wanted))
+        text = f'No active jobs found matching "{wanted}".'
+        if found:
+            text = "Here are jobs matching:\n\n" + "\n\n".join(found)
+        content = [SimpleNamespace(type="text", text=text)]
+        return SimpleNamespace(is_error=self.is_error, content=content)
+
+
+@pytest.fixture
+def portal(monkeypatch):
+    fake = FakePortal()
+
+    @asynccontextmanager
+    async def open_session():
+        yield fake
+
+    monkeypatch.setattr(settings, "alumnx_mcp_url", SecretStr("https://portal.test/mcp"))
+    monkeypatch.setattr(jobs_portal, "open_session", open_session)
     return fake
 
 

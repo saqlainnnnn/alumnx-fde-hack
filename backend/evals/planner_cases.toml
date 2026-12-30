@@ -218,3 +218,17 @@ saved_goals = ["Wants to become a data scientist"]
 search = { keywords = ["data scientist"] }
 tools = ["find_jobs"]
 categories = ["jobs_resume"]
+
+[[cases]]
+message = "find jobs for me"
+earlier = [["user", "Resume uploaded (PDF)"], ["assistant", "I've read your resume. Here's what I found.\n\nSkills: Python, SQL, Power BI\n\nExperience: about 6 years"]]
+search = { keywords = [] }
+tools = ["find_jobs"]
+categories = ["jobs_resume"]
+
+[[cases]]
+message = "any React ones in Pune?"
+earlier = [["user", "Resume uploaded (PDF)"], ["assistant", "I've read your resume. Here's what I found.\n\nSkills: Python, SQL, Power BI\n\nExperience: about 6 years"], ["assistant", "Here are the openings that fit your resume best. 1. Data Engineer"]]
+search = { keywords = ["react"], locations = ["pune"] }
+tools = ["find_jobs"]
+categories = ["jobs_resume"]

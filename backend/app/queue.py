@@ -18,20 +18,25 @@ class Job:
     id: int
     kind: str
     conversation_id: UUID
+    message_id: int | None
     attempts: int
 
 
 async def add_job(
-    database: asyncpg.Pool | asyncpg.Connection, kind: str, conversation_id: UUID
+    database: asyncpg.Pool | asyncpg.Connection,
+    kind: str,
+    conversation_id: UUID,
+    message_id: int | None = None,
 ) -> None:
     """Does nothing if the same job is already waiting or running."""
     await database.execute(
         """
-        INSERT INTO background_jobs (kind, conversation_id) VALUES ($1, $2)
+        INSERT INTO background_jobs (kind, conversation_id, message_id) VALUES ($1, $2, $3)
         ON CONFLICT DO NOTHING
         """,
         kind,
         conversation_id,
+        message_id,
     )
 
 
@@ -49,7 +54,7 @@ async def take_job(pool: asyncpg.Pool) -> Job | None:
             LIMIT 1
             FOR UPDATE SKIP LOCKED
         )
-        RETURNING id, kind, conversation_id, attempts
+        RETURNING id, kind, conversation_id, message_id, attempts
         """,
         LEASE,
     )

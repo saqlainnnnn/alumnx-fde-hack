@@ -86,8 +86,10 @@ job_search: only when using find_jobs. Otherwise null.
 - keywords: up to 3 roles or skills to search for, best first. The job board finds only exact
   phrases, so keep each one short: "React", not "React developer jobs". Leave out words such as
   jobs, openings, fresher, remote and place names. "data scientists" becomes "data scientist".
-- If the user names no role or skill, use the earlier messages, then the saved goals. If those don't
-  help either, return an empty list. Never guess a role.
+- If the user asks for jobs that fit them or their resume, or the earlier messages contain a resume
+  summary and they name no role or skill, return an empty list. The resume is used separately.
+- Otherwise, if they name no role or skill, use the earlier messages, then the saved goals. If those
+  don't help either, return an empty list. Never guess a role.
 - location: one city or country, or "remote" or "hybrid", if the user asks for it. Otherwise null.
 - years_of_experience: only if the user says it. Use 0 for freshers, students and internships.
 - For a follow-up such as "what about Pune?", keep the rest of the earlier search.

@@ -18,7 +18,7 @@ Last updated: 29 December 2026.
 | | **Phase 3: Resume to jobs (31 Dec-1 Jan)** | | |
 | 8 | Job search without a resume | 3 | Built |
 | 9 | Resume to profile | 3, 5 | Built |
-| 10 | Ranked job matches | 8, 9 | In progress |
+| 10 | Ranked job matches | 8, 9 | Built |
 | 20 | Switch all stages to Gemini 3.1 Flash-Lite | - | **Next** |
 | 21 | Section-based Knowledge Base retrieval | 3 | **Next** |
 | 11 | Memory and resume controls | 9 | To do |

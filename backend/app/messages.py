@@ -14,12 +14,19 @@ TITLE_LENGTH = 60
 # A reply always ends before this. If one is still open, the server stopped while writing it.
 REPLY_ABANDONED_AFTER = timedelta(minutes=2)
 
-# Resumes are read by the queue, which has its own retries, so they are never abandoned here.
-COLUMNS = """
+# The queue has its own retries, so a message it is working on is never abandoned.
+IN_QUEUE = """
+    EXISTS (
+        SELECT 1 FROM background_jobs
+        WHERE message_id = messages.id AND status IN ('queued', 'running')
+    )
+"""
+
+COLUMNS = f"""
     id, role, content, created_at, progress,
     CASE
         WHEN reply_status = 'replying' AND reply_started_at < now() - $1::interval
-            AND NOT EXISTS (SELECT 1 FROM resume_uploads WHERE message_id = messages.id)
+            AND NOT {IN_QUEUE}
         THEN 'failed'
         ELSE reply_status
     END AS reply_status
@@ -111,7 +118,7 @@ async def reopen_failed_message(
                 reply_status = 'failed'
                 OR (reply_status = 'replying' AND reply_started_at < now() - $1::interval)
             )
-            AND NOT EXISTS (SELECT 1 FROM resume_uploads WHERE message_id = messages.id)
+            AND NOT {IN_QUEUE}
             AND NOT EXISTS (
                 SELECT 1 FROM messages AS later
                 WHERE later.conversation_id = $3 AND later.role = 'user' AND later.id > $2
@@ -129,8 +136,10 @@ async def set_reply_status(pool: asyncpg.Pool, message_id: int, status: str) -> 
     await pool.execute("UPDATE messages SET reply_status = $2 WHERE id = $1", message_id, status)
 
 
-async def set_progress(pool: asyncpg.Pool, message_id: int, progress: str) -> None:
-    await pool.execute("UPDATE messages SET progress = $2 WHERE id = $1", message_id, progress)
+async def set_progress(
+    database: asyncpg.Pool | asyncpg.Connection, message_id: int, progress: str
+) -> None:
+    await database.execute("UPDATE messages SET progress = $2 WHERE id = $1", message_id, progress)
 
 
 async def finished_tools(pool: asyncpg.Pool, conversation_id: UUID, message_id: int) -> set[str]:

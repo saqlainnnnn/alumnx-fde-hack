@@ -7,6 +7,7 @@ import asyncpg
 
 from app.config import settings
 from app.limits import spend_cap_reached
+from app.matches import give_up_on_matching, run_match_job
 from app.queue import (
     JOB_TIMEOUT_SECONDS,
     MAX_ATTEMPTS,
@@ -16,16 +17,20 @@ from app.queue import (
     return_job,
     take_job,
 )
-from app.resumes import RESUME_JOB, give_up_on_resume, run_resume_job
+from app.resumes import MATCH_JOB, RESUME_JOB, give_up_on_resume, run_resume_job
 from app.summaries import SUMMARY_JOB, run_summary_job
 
 logger = logging.getLogger(__name__)
 
 CHECK_EVERY_SECONDS = 2
 
-HANDLERS = {SUMMARY_JOB: run_summary_job, RESUME_JOB: run_resume_job}
+HANDLERS = {
+    SUMMARY_JOB: run_summary_job,
+    RESUME_JOB: run_resume_job,
+    MATCH_JOB: run_match_job,
+}
 # What to do when a job has used its last attempt.
-GIVE_UP_HANDLERS = {RESUME_JOB: give_up_on_resume}
+GIVE_UP_HANDLERS = {RESUME_JOB: give_up_on_resume, MATCH_JOB: give_up_on_matching}
 
 
 async def handle_failure(pool: asyncpg.Pool, job: Job) -> None:
