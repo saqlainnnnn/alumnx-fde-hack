@@ -31,7 +31,7 @@ async def test_each_message_shows_its_own_stages(signed_in):
     assert [stage["stage"] for stage in question["usage"]] == ["planning", "answer"]
     assert question["usage"][1]["input_tokens"] == 8000
     assert question["usage"][1]["cached_tokens"] == 7000
-    assert question["usage"][1]["cost_usd"] == pytest.approx(0.00101)
+    assert question["usage"][1]["cost_usd"] == pytest.approx(0.000725)
     assert reply["usage"] == []
     assert done["message_id"] == question["id"]
     assert done["message_usage"] == question["usage"]

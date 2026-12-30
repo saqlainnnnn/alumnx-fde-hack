@@ -32,7 +32,8 @@ class Settings(BaseSettings):
     daily_message_limit: int = 30
     daily_resume_limit: int = 5
     # For the whole app. Reaching it stops all AI calls until midnight in India.
-    daily_spend_cap_usd: Decimal = Decimal(20)
+    # Sized for the ₹50 credit budget; override with DAILY_SPEND_CAP_USD.
+    daily_spend_cap_usd: Decimal = Decimal("0.50")
 
     # How many background jobs run at once.
     worker_count: int = 2

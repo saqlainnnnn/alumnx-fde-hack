@@ -148,7 +148,7 @@ async def test_message_limit(signed_in, monkeypatch, running_app):
 async def test_spend_cap_stops_ai_calls_but_not_reading(
     signed_in, monkeypatch, fake_gemini, running_app
 ):
-    monkeypatch.setattr(settings, "daily_spend_cap_usd", Decimal("0.001"))
+    monkeypatch.setattr(settings, "daily_spend_cap_usd", Decimal("0.0005"))
     client = await signed_in("asha@example.com")
     chat = await start_chat(client)
     assert (await ask(client, chat)).status_code == 200

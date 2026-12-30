@@ -11,7 +11,7 @@ from app.knowledge import INSTRUCTIONS, KNOWLEDGE_BASE, KnowledgeCache
 from app.replies import finish_replies
 from app.usage import Tokens, cost_in_usd
 
-FLASH_LITE = "gemini-3.5-flash-lite"
+FLASH_LITE = "gemini-3.1-flash-lite"
 
 
 async def start_chat(client) -> str:
@@ -34,8 +34,8 @@ def test_bundled_knowledge_base_matches_the_docs_copy():
 
 def test_cost_counts_cached_tokens_once():
     tokens = Tokens(input=8000, cached=7000, output=200)
-    # 1000 x 0.30 + 7000 x 0.03 + 200 x 2.50, per million
-    assert cost_in_usd(FLASH_LITE, tokens) == Decimal("0.00101")
+    # 1000 x 0.25 + 7000 x 0.025 + 200 x 1.50, per million
+    assert cost_in_usd(FLASH_LITE, tokens) == Decimal("0.000725")
 
 
 async def test_answer_gets_the_rules_the_date_and_earlier_messages(signed_in, fake_gemini):
@@ -73,13 +73,13 @@ async def test_usage_is_saved_and_outlives_the_chat(signed_in, running_app):
     row = await pool.fetchrow("SELECT * FROM llm_calls WHERE stage = 'answer'")
     assert (row["stage"], row["model"]) == ("answer", FLASH_LITE)
     assert (row["input_tokens"], row["cached_tokens"], row["output_tokens"]) == (8000, 7000, 200)
-    assert row["cost_usd"] == Decimal("0.00101")
+    assert row["cost_usd"] == Decimal("0.000725")
     assert row["conversation_id"] is not None and row["message_id"] is not None
 
     await client.delete(chat)
     row = await pool.fetchrow("SELECT * FROM llm_calls WHERE stage = 'answer'")
     assert row["conversation_id"] is None and row["message_id"] is None
-    assert row["cost_usd"] == Decimal("0.00101")
+    assert row["cost_usd"] == Decimal("0.000725")
 
 
 async def test_failed_call_still_saves_its_usage(signed_in, running_app, fake_gemini):
