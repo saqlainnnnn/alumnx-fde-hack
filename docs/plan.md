@@ -21,8 +21,8 @@ Last updated: 29 December 2026.
 | 10 | Ranked job matches | 8, 9 | Built |
 | 20 | Switch all stages to Gemini 3.1 Flash-Lite | - | Built |
 | 21 | Section-based Knowledge Base retrieval | 3 | Built |
-| 11 | Memory and resume controls | 9 | **Next** |
-| 12 | Mixed requests | 10, 11 | To do |
+| 11 | Memory and resume controls | 9 | Built |
+| 12 | Mixed requests | 10, 11 | **Next** |
 | | **Phase 4: Dashboard (1-2 Jan)** | | |
 | 13 | Ratings and AI sentiment | 5 | To do |
 | 14 | Dashboard | 3, 13 | To do |

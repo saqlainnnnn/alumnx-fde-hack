@@ -2,12 +2,14 @@
 
 import asyncio
 import logging
+import time
 
 import asyncpg
 
 from app.config import settings
 from app.limits import spend_cap_reached
 from app.matches import give_up_on_matching, run_match_job
+from app.memory import delete_expired_resumes
 from app.queue import (
     JOB_TIMEOUT_SECONDS,
     MAX_ATTEMPTS,
@@ -23,6 +25,7 @@ from app.summaries import SUMMARY_JOB, run_summary_job
 logger = logging.getLogger(__name__)
 
 CHECK_EVERY_SECONDS = 2
+CLEANUP_EVERY_SECONDS = 3600
 
 HANDLERS = {
     SUMMARY_JOB: run_summary_job,
@@ -67,8 +70,13 @@ async def run_next_job(pool: asyncpg.Pool) -> bool:
 
 
 async def work(pool: asyncpg.Pool) -> None:
+    next_cleanup = 0.0
     while True:
         try:
+            now = time.monotonic()
+            if now >= next_cleanup:
+                await delete_expired_resumes(pool)
+                next_cleanup = now + CLEANUP_EVERY_SECONDS
             # Jobs wait in the queue while the budget is used up.
             has_budget = not await spend_cap_reached(pool)
             found_job = has_budget and await run_next_job(pool)

@@ -1,5 +1,20 @@
 export type Conversation = { id: string; title: string; updated_at: string };
 
+export type SavedResume = {
+  skills: string[];
+  years_of_experience: number | null;
+  experience: string[];
+  qualifications: string[];
+  location: string | null;
+  job_titles: string[];
+  created_at: string;
+};
+
+export type Memory = {
+  goals: string[];
+  resume: SavedResume | null;
+};
+
 export type StageUsage = {
   stage: string;
   input_tokens: number;
@@ -115,6 +130,23 @@ export async function listMessages(conversationId: string, before?: number): Pro
 export async function getUsage(conversationId: string): Promise<StageUsage[]> {
   const response = await request(`/conversations/${conversationId}/usage`);
   return response.json();
+}
+
+export async function getMemory(): Promise<Memory> {
+  const response = await request("/memory");
+  return response.json();
+}
+
+export async function clearGoals(): Promise<void> {
+  await request("/memory/goals", "DELETE");
+}
+
+export async function deleteResume(): Promise<void> {
+  await request("/memory/resume", "DELETE");
+}
+
+export async function clearMemory(): Promise<void> {
+  await request("/memory", "DELETE");
 }
 
 function handleEvent(block: string, handlers: StreamHandlers): boolean {

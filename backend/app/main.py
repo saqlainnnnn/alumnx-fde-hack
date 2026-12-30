@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 
-from app import auth, chats
+from app import auth, chats, memory
 from app.auth import Pool
 from app.database import create_tables, open_pool
 from app.replies import finish_replies
@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Alumnx Agent", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(chats.router)
+app.include_router(memory.router)
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])

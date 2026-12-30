@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     jobs_timeout_seconds: float = 10
 
     max_resume_bytes: int = 5_000_000
+    resume_retention_days: int = 30
 
     daily_message_limit: int = 30
     daily_resume_limit: int = 5

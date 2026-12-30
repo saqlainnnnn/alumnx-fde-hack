@@ -1,4 +1,4 @@
-import { LogOut, MessageSquarePlus, Trash2 } from "lucide-react";
+import { Brain, LogOut, MessageSquarePlus, Trash2 } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import type { Conversation } from "@/lib/api";
 import { formatDay, formatTime } from "@/lib/dates";
@@ -12,6 +12,7 @@ type Props = {
   onNew: () => void;
   onDelete: (chat: Conversation) => void;
   onLoadMore: () => void;
+  onOpenMemory: () => void;
   onSignOut: () => void;
 };
 
@@ -28,6 +29,14 @@ export default function ChatList(props: Props) {
         <h1 className="flex-1 text-xl font-semibold">Chats</h1>
         <button onClick={props.onNew} aria-label="New chat" title="New chat" className="icon-button">
           <MessageSquarePlus aria-hidden />
+        </button>
+        <button
+          onClick={props.onOpenMemory}
+          aria-label="Saved memory and resume"
+          title="Saved memory and resume"
+          className="icon-button"
+        >
+          <Brain aria-hidden />
         </button>
         <button onClick={props.onSignOut} aria-label="Sign out" title="Sign out" className="icon-button">
           <LogOut aria-hidden />

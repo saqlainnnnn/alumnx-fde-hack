@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import ChatList from "@/components/ChatList";
 import ChatWindow from "@/components/ChatWindow";
 import DeleteDialog from "@/components/DeleteDialog";
+import MemoryDialog from "@/components/MemoryDialog";
 import * as api from "@/lib/api";
 
 // The address decides what is open: "/" is the list, "/?chat=new" or "/?chat=<id>" is a chat.
@@ -23,6 +24,8 @@ export default function ChatApp() {
   const [chats, setChats] = useState<api.Conversation[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [toDelete, setToDelete] = useState<api.Conversation | null>(null);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memoryVersion, setMemoryVersion] = useState(0);
   const [listError, setListError] = useState("");
 
   // Turns any failure into a message, and sends signed-out users to the sign-in page.
@@ -100,12 +103,14 @@ export default function ChatApp() {
           onNew={() => router.push(`/?chat=${NEW_CHAT}`)}
           onDelete={setToDelete}
           onLoadMore={loadMore}
+          onOpenMemory={() => setMemoryOpen(true)}
           onSignOut={signOut}
         />
       </div>
       {/* Stays mounted when hidden, so a reply keeps arriving while the list is open. */}
       <div className={`${openChat ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
         <ChatWindow
+          key={memoryVersion}
           conversationId={conversationId}
           title={chats?.find((chat) => chat.id === conversationId)?.title}
           onBack={() => router.push("/")}
@@ -119,6 +124,13 @@ export default function ChatApp() {
           title={toDelete.title}
           onCancel={() => setToDelete(null)}
           onConfirm={() => deleteChat(toDelete)}
+        />
+      )}
+      {memoryOpen && (
+        <MemoryDialog
+          onClose={() => setMemoryOpen(false)}
+          onResumeDeleted={() => setMemoryVersion((version) => version + 1)}
+          explainError={explainError}
         />
       )}
     </main>
