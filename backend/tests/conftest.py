@@ -11,7 +11,6 @@ os.environ["COOKIE_SECURE"] = "false"
 os.environ["GEMINI_API_KEY"] = "test-key"
 # No test can reach the real jobs portal.
 os.environ["ALUMNX_MCP_URL"] = ""
-os.environ["KNOWLEDGE_CACHE_ENABLED"] = "false"
 # Tests run background jobs themselves, one at a time.
 os.environ["WORKER_COUNT"] = "0"
 
@@ -21,7 +20,7 @@ from google.genai import types  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from pydantic import SecretStr  # noqa: E402
 
-from app import gemini, jobs_portal, knowledge  # noqa: E402
+from app import gemini, jobs_portal  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -31,14 +30,13 @@ class FakeGemini:
 
     def __init__(self):
         self.models = self
-        self.caches = self
         self.reply = ["The Standard plan ", "costs ₹20,060."]
         self.error = None
-        self.cache_error = None
         self.requests = []
         self.plan = json.dumps(
             {
                 "tools": ["answer_from_kb"],
+                "kb_sections": ["3_programs_overview_fees"],
                 "question_without_jobs": None,
                 "job_search": None,
                 "category": "fees_plans",
@@ -49,7 +47,6 @@ class FakeGemini:
         self.ranking = json.dumps({"matches": []})
         self.plan_error = None
         self.plan_requests = []
-        self.cache_requests = 0
         self.wait_for = None
 
     async def generate_content_stream(self, model, contents, config):
@@ -86,18 +83,10 @@ class FakeGemini:
         if self.error:
             raise self.error
 
-    async def create(self, model, config):
-        self.cache_requests += 1
-        if self.cache_error:
-            raise self.cache_error
-        return types.CachedContent(name="cachedContents/test")
-
-
 @pytest.fixture(autouse=True)
 def fake_gemini(monkeypatch):
     fake = FakeGemini()
     monkeypatch.setattr(gemini, "get_client", lambda: fake)
-    monkeypatch.setattr(knowledge, "get_client", lambda: fake)
     return fake
 
 

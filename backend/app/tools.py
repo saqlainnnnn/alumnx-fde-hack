@@ -18,7 +18,7 @@ async def run_tool(
 ) -> AsyncIterator[str]:
     if tool == Tool.ANSWER_FROM_KB:
         async for text in stream_answer(
-            pool, conversation_id, message_id, plan.question_without_jobs
+            pool, conversation_id, message_id, plan.question_without_jobs, plan.kb_sections
         ):
             yield text
     if tool == Tool.FIND_JOBS:

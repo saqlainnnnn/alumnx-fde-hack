@@ -7,10 +7,13 @@ from app.config import settings
 from app.jobs import ASK_FOR_ROLE
 
 
-def plan(tools, category="jobs_resume", goals=None, question=None) -> str:
+def plan(tools, category="jobs_resume", goals=None, question=None, kb_sections=None) -> str:
+    if kb_sections is None:
+        kb_sections = ["3_programs_overview_fees"] if "answer_from_kb" in tools else []
     return json.dumps(
         {
             "tools": tools,
+            "kb_sections": kb_sections,
             "question_without_jobs": question,
             "job_search": None,
             "category": category,
@@ -54,7 +57,14 @@ async def test_mixed_request_gets_the_answer_first_then_jobs(signed_in, fake_gem
 
 
 @pytest.mark.parametrize(
-    "bad_plan", ["not json", plan([]), plan(["post_job"]), plan(["find_jobs"], category="unknown")]
+    "bad_plan",
+    [
+        "not json",
+        plan([]),
+        plan(["post_job"]),
+        plan(["find_jobs"], category="unknown"),
+        plan(["answer_from_kb"], kb_sections=["nonexistent"]),
+    ],
 )
 async def test_bad_plan_falls_back_to_an_answer(signed_in, running_app, fake_gemini, bad_plan):
     fake_gemini.plan = bad_plan

@@ -24,6 +24,13 @@ def find_problems(case: dict, plan) -> list[str]:
         problems.append(f"tools {[tool.value for tool in plan.tools]}")
     if plan.category not in case["categories"]:
         problems.append(f"category {plan.category.value}")
+    if "sections" in case:
+        got = [section.value for section in (plan.kb_sections or [])]
+        expected = case["sections"]
+        if expected == [] and got:
+            problems.append(f"unexpected sections {got}")
+        elif expected and not any(section in got for section in expected):
+            problems.append(f"sections {got}, expected one of {expected}")
     question = (plan.question_without_jobs or "").lower()
     if "keeps" in case and (case["keeps"] not in question or "jobs" in question):
         problems.append(f"question without jobs {plan.question_without_jobs!r}")

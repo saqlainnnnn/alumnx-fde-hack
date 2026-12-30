@@ -12,6 +12,7 @@ BUSY_ERROR = errors.ServerError(503, {"error": {"status": "UNAVAILABLE"}})
 BOTH_TOOLS = json.dumps(
     {
         "tools": ["answer_from_kb", "find_jobs"],
+        "kb_sections": ["3_programs_overview_fees"],
         "question_without_jobs": "What does it cost?",
         "job_search": None,
         "category": "fees_plans",

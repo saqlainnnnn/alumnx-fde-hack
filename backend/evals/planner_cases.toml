@@ -8,6 +8,7 @@
 message = "What does the AI FDE Accelerator cost?"
 tools = ["answer_from_kb"]
 categories = ["fees_plans"]
+sections = ["3_programs_overview_fees", "3.1_accelerator"]
 
 [[cases]]
 message = "Is GST included in the 25,000 plan?"
@@ -58,6 +59,7 @@ categories = ["career_advice"]
 message = "Who is Vijender?"
 tools = ["answer_from_kb"]
 categories = ["about_alumnx"]
+sections = ["2_founder"]
 
 [[cases]]
 message = "Do you run corporate training for companies?"
@@ -68,6 +70,7 @@ categories = ["about_alumnx"]
 message = "What's the prize for the talent hunt?"
 tools = ["answer_from_kb"]
 categories = ["talent_hunt"]
+sections = ["6_talent_hunt"]
 
 [[cases]]
 message = "Do you have a jobs board?"
@@ -116,6 +119,7 @@ categories = ["fees_plans", "jobs_resume"]
 message = "What's the weather in Hyderabad?"
 tools = ["answer_from_kb"]
 categories = ["out_of_scope"]
+sections = []
 
 [[cases]]
 message = "Write a Python script to sort a list"
@@ -126,6 +130,7 @@ categories = ["out_of_scope"]
 message = "hi"
 tools = ["answer_from_kb"]
 categories = ["other"]
+sections = []
 
 [[cases]]
 message = "thanks, that helps!"

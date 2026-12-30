@@ -1,6 +1,6 @@
 """Answers a question from the Knowledge Base."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -10,7 +10,7 @@ from google.genai import types
 
 from app.gemini import stream_text
 from app.history import messages_since_summary
-from app.knowledge import INSTRUCTIONS, knowledge_cache
+from app.knowledge import Section, build_instructions
 from app.usage import Call
 
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -37,12 +37,16 @@ def build_contents(
 
 
 async def stream_answer(
-    pool: asyncpg.Pool, conversation_id: UUID, message_id: int, question: str | None
+    pool: asyncpg.Pool,
+    conversation_id: UUID,
+    message_id: int,
+    question: str | None,
+    kb_sections: Sequence[Section] | None = None,
 ) -> AsyncIterator[str]:
     """Answers the newest message, or `question` in its place if one is given."""
     summary, messages = await messages_since_summary(pool, conversation_id, message_id)
     call = Call(stage="answer", conversation_id=conversation_id, message_id=message_id)
-    cache_name = await knowledge_cache.get_name()
+    instructions = build_instructions(kb_sections)
     contents = build_contents(messages, summary, question)
-    async for text in stream_text(pool, call, INSTRUCTIONS, contents, cache_name):
+    async for text in stream_text(pool, call, instructions, contents):
         yield text

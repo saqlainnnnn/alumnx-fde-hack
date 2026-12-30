@@ -1,26 +1,72 @@
-"""The Knowledge Base, the rules for using it, and its optional Gemini cache."""
+"""The Knowledge Base, split along its 9 natural sections, and the rules for using it."""
 
-import asyncio
-import logging
-import time
+from collections.abc import Sequence
+from enum import StrEnum
 from pathlib import Path
-
-from google.genai import errors, types
-
-from app.config import settings
-from app.gemini import get_client
-from app.usage import MODELS
-
-logger = logging.getLogger(__name__)
 
 KNOWLEDGE_BASE = (Path(__file__).parent / "knowledge_base.txt").read_text(encoding="utf-8-sig")
 
-# The Knowledge Base comes first and nothing here changes, so Gemini can cache all of it.
-INSTRUCTIONS = f"""<knowledge_base>
-{KNOWLEDGE_BASE}
-</knowledge_base>
 
-You are Alumnx Agent, the chat assistant of Alumnx AI Labs.
+class Section(StrEnum):
+    ABOUT = "1_about"
+    FOUNDER = "2_founder"
+    PROGRAMS_OVERVIEW = "3_programs_overview_fees"
+    ACCELERATOR = "3.1_accelerator"
+    MENTORSHIP = "3.2_mentorship"
+    HOW_DIFFERENT = "3.3_how_different"
+    CAREER_ADVICE = "4_career_advice"
+    PROJECTS_STORIES = "5_projects_stories"
+    TALENT_HUNT = "6_talent_hunt"
+
+
+SECTION_HEADINGS: tuple[tuple[Section, str], ...] = (
+    (Section.ABOUT, "1.  About Alumnx AI Labs"),
+    (Section.FOUNDER, "2.  About Vijender Pochampally"),
+    (Section.PROGRAMS_OVERVIEW, "3.  Our programs and curriculum"),
+    (Section.ACCELERATOR, "3.1  AI FDE Accelerator"),
+    (Section.MENTORSHIP, "3.2  Personalised AI Mentorship for Senior Professionals"),
+    (Section.HOW_DIFFERENT, "3.3  How we are different"),
+    (Section.CAREER_ADVICE, "4.  AI and ML career advice"),
+    (Section.PROJECTS_STORIES, "5.  Projects and success stories"),
+    (Section.TALENT_HUNT, "6.  FDE Talent Hunt"),
+)
+
+SECTION_INDEX = """- 1_about: about Alumnx AI Labs, mission, corporate training, workshops, jobs board, blog, contact details
+- 2_founder: about Vijender Pochampally (background, education, role)
+- 3_programs_overview_fees: overview table of all 3 programs and fees with GST
+- 3.1_accelerator: AI FDE Accelerator dates, weekly schedule, 6-week curriculum, Standard vs Placement plans, placement support
+- 3.2_mentorship: Personalised AI Mentorship for senior professionals
+- 3.3_how_different: how Alumnx differs from other programs, placement support details
+- 4_career_advice: AI/ML/FDE roles, roadmaps, portfolio projects, learning while working, interviews, mistakes, career-stage advice
+- 5_projects_stories: applied AI projects built by Alumnx and student success stories
+- 6_talent_hunt: FDE Talent Hunt rules, steps, deliverables, dates, and prizes"""
+
+
+def split_sections(text: str) -> dict[Section, str]:
+    """Splits the Knowledge Base on its natural numbered headings so tables stay intact."""
+    lines = text.splitlines()
+    starts: list[tuple[Section, int]] = []
+    search_from = 0
+    for section, heading in SECTION_HEADINGS:
+        found = next(
+            (i for i in range(search_from, len(lines)) if lines[i].strip() == heading),
+            None,
+        )
+        if found is None:
+            raise ValueError(f"Missing Knowledge Base heading: {heading!r}")
+        starts.append((section, found))
+        search_from = found + 1
+
+    sections: dict[Section, str] = {}
+    for index, (section, start) in enumerate(starts):
+        end = starts[index + 1][1] if index + 1 < len(starts) else len(lines)
+        sections[section] = "\n".join(lines[start:end]).strip()
+    return sections
+
+
+SECTIONS = split_sections(KNOWLEDGE_BASE)
+
+RULES = """You are Alumnx Agent, the chat assistant of Alumnx AI Labs.
 
 Facts
 - Take every fact only from the knowledge base above. Never use outside knowledge, and never guess.
@@ -48,41 +94,18 @@ Style
 - Use plain text only. No Markdown, asterisks, headings or tables. Start list items with "- ".
 """
 
-CACHE_SECONDS = 3600
-RENEW_BEFORE_SECONDS = 300
-RETRY_AFTER_SECONDS = 600
 
+def build_instructions(sections: Sequence[Section] | None) -> str:
+    """Builds the answer instructions with only the selected Knowledge Base sections.
 
-class KnowledgeCache:
-    """Keeps one Gemini cache of the instructions. Without it, answers cost more but still work."""
-
-    def __init__(self) -> None:
-        self.name: str | None = None
-        self.renew_at = 0.0
-        self.lock = asyncio.Lock()
-
-    async def get_name(self) -> str | None:
-        if not settings.knowledge_cache_enabled:
-            return None
-        async with self.lock:
-            if time.monotonic() >= self.renew_at:
-                await self.renew()
-            return self.name
-
-    async def renew(self) -> None:
-        config = types.CreateCachedContentConfig(
-            system_instruction=INSTRUCTIONS, ttl=f"{CACHE_SECONDS}s"
-        )
-        try:
-            created = await get_client().caches.create(
-                model=MODELS["stages"]["answer"]["model"], config=config
-            )
-            self.name = created.name
-            self.renew_at = time.monotonic() + CACHE_SECONDS - RENEW_BEFORE_SECONDS
-        except errors.APIError as error:
-            logger.warning("Could not cache the Knowledge Base: %s %s", error.code, error.status)
-            self.name = None
-            self.renew_at = time.monotonic() + RETRY_AFTER_SECONDS
-
-
-knowledge_cache = KnowledgeCache()
+    None means planning failed, so the full Knowledge Base is included as a safe fallback.
+    An empty sequence means no KB facts are needed (for greetings or out-of-scope messages).
+    """
+    if sections is None:
+        context = KNOWLEDGE_BASE
+    elif not sections:
+        context = "(No knowledge base sections needed for this message.)"
+    else:
+        unique = list(dict.fromkeys(sections))
+        context = "\n\n".join(SECTIONS[section] for section in unique)
+    return f"<knowledge_base>\n{context}\n</knowledge_base>\n\n{RULES}"

@@ -31,20 +31,13 @@ def get_client() -> genai.client.AsyncClient:
     return client.aio
 
 
-def build_config(
-    stage: str, instructions: str, cache_name: str | None
-) -> types.GenerateContentConfig:
+def build_config(stage: str, instructions: str) -> types.GenerateContentConfig:
     options = MODELS["stages"][stage]
-    config = types.GenerateContentConfig(
+    return types.GenerateContentConfig(
+        system_instruction=instructions,
         thinking_config=types.ThinkingConfig(thinking_level=options["thinking_level"]),
         max_output_tokens=options["max_output_tokens"],
     )
-    # A cache already contains the instructions, and Gemini rejects sending both.
-    if cache_name:
-        config.cached_content = cache_name
-    else:
-        config.system_instruction = instructions
-    return config
 
 
 async def generate_text(
@@ -64,7 +57,7 @@ async def generate_json[Model: BaseModel](
 ) -> Model:
     """Returns the reply as a checked object, and saves the token usage."""
     model = MODELS["stages"][call.stage]["model"]
-    config = build_config(call.stage, instructions, cache_name=None)
+    config = build_config(call.stage, instructions)
     config.response_mime_type = "application/json"
     config.response_json_schema = schema.model_json_schema()
     started = time.perf_counter()
@@ -84,11 +77,10 @@ async def stream_text(
     call: Call,
     instructions: str,
     contents: list[types.Content],
-    cache_name: str | None = None,
 ) -> AsyncIterator[str]:
     """Yields the reply in pieces, then saves the token usage, even if the call fails midway."""
     model = MODELS["stages"][call.stage]["model"]
-    config = build_config(call.stage, instructions, cache_name)
+    config = build_config(call.stage, instructions)
     started = time.perf_counter()
     usage = None
     has_text = False

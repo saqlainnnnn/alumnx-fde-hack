@@ -3,13 +3,12 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from google.genai import errors
 
-from app.config import settings
 from app.history import MOST_MESSAGES_SENT
-from app.knowledge import INSTRUCTIONS, KNOWLEDGE_BASE, KnowledgeCache
+from app.knowledge import KNOWLEDGE_BASE, SECTIONS, Section, build_instructions
 from app.replies import finish_replies
 from app.usage import Tokens, cost_in_usd
+from tests.test_planner import plan
 
 FLASH_LITE = "gemini-3.1-flash-lite"
 
@@ -44,7 +43,7 @@ async def test_answer_gets_the_rules_the_date_and_earlier_messages(signed_in, fa
     await ask(client, chat, "What does it cost?")
     await ask(client, chat, "And with placement support?")
     request = fake_gemini.requests[-1]
-    assert request["config"].system_instruction == INSTRUCTIONS
+    assert request["config"].system_instruction == build_instructions([Section.PROGRAMS_OVERVIEW])
     note = request["contents"][-1].parts[-1].text
     assert "today is" in note
     assert sent_texts(request) == [
@@ -115,28 +114,55 @@ async def test_reply_is_saved_when_the_user_leaves(signed_in, fake_gemini):
     assert [message["role"] for message in messages] == ["user", "assistant"]
 
 
-async def test_cache_is_created_once_and_replaces_the_instructions(
-    signed_in, fake_gemini, monkeypatch
-):
-    monkeypatch.setattr(settings, "knowledge_cache_enabled", True)
-    monkeypatch.setattr("app.answers.knowledge_cache", KnowledgeCache())
-    client = await signed_in("asha@example.com")
-    chat = await start_chat(client)
-    await ask(client, chat, "One")
-    await ask(client, chat, "Two")
-    config = fake_gemini.requests[-1]["config"]
-    assert fake_gemini.cache_requests == 1
-    assert config.cached_content == "cachedContents/test"
-    assert config.system_instruction is None
+def test_knowledge_base_splits_into_all_nine_sections_with_tables_intact():
+    assert list(SECTIONS) == list(Section)
+    for section, body in SECTIONS.items():
+        assert body, f"Section {section} is empty"
+    # Every non-blank line from Section 1 onward is preserved across the 9 sections.
+    from_section_one = KNOWLEDGE_BASE[KNOWLEDGE_BASE.index("1.  About Alumnx AI Labs") :]
+    expected_lines = [line.strip() for line in from_section_one.splitlines() if line.strip()]
+    actual_lines = [
+        line.strip()
+        for body in SECTIONS.values()
+        for line in body.splitlines()
+        if line.strip()
+    ]
+    assert actual_lines == expected_lines
+    assert "₹20,060 incl. GST" in SECTIONS[Section.PROGRAMS_OVERVIEW]
+    assert "₹25,000 incl. GST" in SECTIONS[Section.PROGRAMS_OVERVIEW]
+    assert "₹1,25,000" in SECTIONS[Section.PROGRAMS_OVERVIEW]
+    assert "18 Jan to 26 Feb 2027" in SECTIONS[Section.ACCELERATOR]
+    assert "support@alumnx.com" in SECTIONS[Section.ABOUT]
 
 
-async def test_answers_work_when_caching_fails(signed_in, fake_gemini, monkeypatch):
-    monkeypatch.setattr(settings, "knowledge_cache_enabled", True)
-    monkeypatch.setattr("app.answers.knowledge_cache", KnowledgeCache())
-    fake_gemini.cache_error = errors.ClientError(404, {"error": {"status": "NOT_FOUND"}})
+async def test_answer_gets_only_selected_kb_sections(signed_in, fake_gemini):
+    fake_gemini.plan = plan(
+        ["answer_from_kb"],
+        category="fees_plans",
+        kb_sections=["3_programs_overview_fees", "3.1_accelerator"],
+    )
     client = await signed_in("asha@example.com")
-    chat = await start_chat(client)
-    assert "event: done" in (await ask(client, chat, "One")).text
-    assert "event: done" in (await ask(client, chat, "Two")).text
-    assert fake_gemini.cache_requests == 1
-    assert fake_gemini.requests[-1]["config"].system_instruction == INSTRUCTIONS
+    await ask(client, await start_chat(client), "What does the Accelerator cost?")
+    instructions = fake_gemini.requests[-1]["config"].system_instruction
+    assert "₹20,060 incl. GST" in instructions
+    assert "18 Jan to 26 Feb 2027" in instructions
+    assert "pet vet clinic" not in instructions
+    assert "FDE Talent Hunt" not in instructions or "6.  FDE Talent Hunt" not in instructions
+
+
+async def test_greeting_sends_zero_kb_sections(signed_in, fake_gemini):
+    fake_gemini.plan = plan(["answer_from_kb"], category="other", kb_sections=[])
+    client = await signed_in("asha@example.com")
+    await ask(client, await start_chat(client), "Hi!")
+    instructions = fake_gemini.requests[-1]["config"].system_instruction
+    assert "No knowledge base sections needed" in instructions
+    assert "₹20,060 incl. GST" not in instructions
+    assert "About Vijender Pochampally" not in instructions
+
+
+async def test_planner_failure_falls_back_to_full_knowledge_base(signed_in, fake_gemini):
+    fake_gemini.plan_error = RuntimeError("planner down")
+    client = await signed_in("asha@example.com")
+    await ask(client, await start_chat(client), "What does the Accelerator cost?")
+    instructions = fake_gemini.requests[-1]["config"].system_instruction
+    assert KNOWLEDGE_BASE in instructions
